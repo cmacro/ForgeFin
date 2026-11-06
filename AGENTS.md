@@ -60,12 +60,59 @@ Example: `20260806_pubacc_contact_assign.md`
 
 ---
 
+## Workflow Rules (SDD)
+
+The working process is documented in `docs/sdd-quickstart.md`. Read it before starting a feature.
+
+Each stage has exactly one authoritative document:
+
+- Domain terms: `CONTEXT.md` (never introduce `GLOSSARY.md`)
+- Acceptance criteria: `docs/spec/<block>/<feature>.md`, one checkable list per feature — the only authority for feature acceptance
+- Tickets: checkboxes in `TODO.md`, each declaring its blocking ticket; acceptance criteria and tickets map roughly 1:1
+- Automated tests: `src-tauri` only (`cargo test -p forgefin`); UI is verified by hand against the spec
+- Delivered work: `docs/changelogs/YYYYMMDD_<feature>.md` (naming per Changelog Rules)
+
+Specs are split by **deliverable feature**, never by business block. The business block is only the directory that groups specs:
+
+| Block | Spec directory | Covers |
+|---|---|---|
+| System & company | `docs/spec/system/` | companies/ledgers, users & permissions, backup/restore, settings |
+| Master data | `docs/spec/master-data/` | chart of accounts, contacts, fee rates |
+| Vouchers | `docs/spec/voucher/` | voucher entry, query, audit/un-audit, printing |
+| Raw data | `docs/spec/raw-data/` | source types, dynamic fields, imports, data summary |
+| Funds & reconciliation | `docs/spec/banking/` | bank flows, order flows, auto/manual reconciliation |
+| Reporting | `docs/spec/reporting/` | general ledger, account balances, detail ledger, trial balance, statements, export |
+
+A block-level description (scope, boundaries, invariants shared by all its features) lives in `docs/analysis/<block>-domain.md` — for reporting that is `docs/analysis/reporting-domain.md`. Block documents never carry acceptance criteria.
+
+Phase-level `docs/plan/phase*_acceptance.md` files are summaries only — never define feature acceptance there.
+
+**Phase 0.0 prerequisite:** until the `Phase 0.0` tickets in `TODO.md` are done (dev-dependencies, `make test`, `db::test_db()`), test-first work is unavailable — treat it as unavailable rather than silently skipping it, and no feature may claim test coverage.
+
+### Feature Delivery Steps
+
+Follow these six steps in order for every feature:
+
+1. **Align** — Run `grill-with-docs`: interrogate the request until vague wording becomes precise terms, and write each newly resolved term into `CONTEXT.md` immediately (never batch terms up).
+2. **Specify** — Run `to-spec`: create `docs/spec/<block>/<feature>.md` containing goal, scope, a **checkable acceptance-criteria list**, and an explicit "out of scope" section.
+3. **Slice into tickets** — Run `to-tickets`: add checkboxes to `TODO.md`, each declaring which ticket blocks it.
+4. **Build** — Run `tdd` (on `src-tauri` only) and `implement` to work through the tickets test-first: write the failing test first, then the implementation. Run `cargo check` at every step.
+5. **Review** — Run `code-review` on both axes: Standards (does it obey the rules in this file: no ORM, `rust_decimal`, semantic tokens, camelCase command args, `src/pages/` placement) and Spec (does it satisfy the acceptance criteria in `docs/spec/<block>/<feature>.md`).
+6. **Close out** — `cargo fmt` and `cargo check` must pass, then tick `[x]` in `TODO.md` and write the changelog file named per the Changelog Rules.
+
+---
+
 ## Required Skills
 
 The following skills must be applied based on the task type.
 
 | Task Type | Required Skills | Purpose |
 |------------|------------|------------|
+| Feature Alignment | grill-with-docs, domain-modeling | Interrogate the request and pin terminology into `CONTEXT.md` |
+| Feature Specification | to-spec | Produce `docs/spec/<block>/<feature>.md` with a checkable acceptance-criteria list |
+| Ticket Breakdown | to-tickets | Slice a spec into `TODO.md` checkboxes with blocking edges |
+| Feature Implementation | implement, tdd | Build tickets test-first on `src-tauri`, then close out |
+| Code Review / Closeout | code-review | Two-axis review: `AGENTS.md` standards and the spec's acceptance criteria |
 | New Page Generation | forgefin-page-generator | Generates complete pages following ForgeFin standards |
 | UI Modification / Review | forgefin-ui-principles, forgefin-theme-system | Maintain visual consistency, information density, and theme compatibility |
 | Layout Design | forgefin-layout-patterns, forgefin-ui-principles | Apply standard ForgeFin page structures and navigation patterns |
@@ -88,40 +135,11 @@ The following skills must be applied based on the task type.
 
 ## Theme System Rules
 
-All visual styling MUST use semantic design tokens from `src/forgefin-theme/styles/`. Never use raw Tailwind color classes directly.
+The single source of truth for all UI work is `docs/uidesign/DESIGN.md` together with `docs/uidesign/tokens.css` and the baseline page `docs/uidesign/bank-flow.html`. Read it before any page, component, or theme change.
 
-**Semantic tokens (always prefer these):**
+All visual rules — semantic tokens, dark-mode overrides, typography and numbers, spacing/radius, page skeleton and navigation, component specs, status-color mapping, footer statistics, and the pre-submit checklist — are defined there and are not repeated in this file.
 
-| Intent | Token Class | Examples |
-|--------|-------------|----------|
-| Text | `text-primary`, `text-secondary`, `text-tertiary`, `text-disabled` | Titles, descriptions, metadata |
-| Text (status) | `text-success`, `text-warning`, `text-danger`, `text-info`, `text-brand` | Status indicators, links |
-| Background | `bg-surface`, `bg-surface-alt`, `bg-surface-hover`, `bg-brand`, `bg-border`, `bg-main` | Cards, page backgrounds, hover |
-| Border | `border-border`, `border-border-light`, `border-surface`, `border-brand` | Card outlines, separators |
-| Font size | `text-12`, `text-13` | Small labels, helper text |
-| Numbers | `text-num`, `text-money` | Monetary values, tabular figures |
-
-**Layout classes from theme (prefer over raw Tailwind):**
-- `.page-grid` — two-column responsive grid (use instead of `grid grid-cols-2 gap-4`)
-- `.page-header` — header with title + actions
-- `.page-content` — flex column container
-- `.card`, `.card-header`, `.card-title`, `.card-body`, `.card-footer` — card containers
-- `.data-table`, `.data-table-num`, `.pagination` — table layout
-- `.btn`, `.btn-primary`, `.btn-outline`, `.btn-sm` — buttons
-- `.form-field`, `.form-label`, `.form-input` — form controls
-- `.tag-brand`, `.tag-success`, `.tag-draft`, `.tag-pending`, `.tag-posted` — status tags
-- `.empty-state`, `.empty-state-title`, `.empty-state-desc` — empty placeholders
-
-**Forbidden:**
-```html
-<!-- Never use raw color classes: -->
-bg-white bg-slate-50 bg-gray-100 text-gray-900 text-slate-700 border-gray-200
-
-<!-- Always use semantic tokens: -->
-bg-surface bg-surface-alt text-primary text-secondary border-border
-```
-
-Tailwind layout classes (`flex`, `gap-*`, `p-*`, `m-*`, `items-center`, etc.) are acceptable for spacing/layout since `--spacing: 1px` is configured in the theme. Colors, backgrounds, and borders must always use the semantic token classes above.
+If this file ever appears to disagree with `DESIGN.md` about UI, `DESIGN.md` wins.
 
 ---
 

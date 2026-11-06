@@ -10,7 +10,7 @@ bundled makes an in-memory database cheap enough for a red-green loop.
 
 We therefore restrict automated tests to `cargo test -p forgefin`. UI pages
 under `src/pages/` get no automated coverage; they are accepted by a human
-walking the acceptance-criteria checklist in `docs/spec/<feature>.md`, with
+walking the acceptance-criteria checklist in `docs/spec/<block>/<feature>.md`, with
 `docs/uidesign/DESIGN.md` as the visual baseline.
 
 ## Considered options

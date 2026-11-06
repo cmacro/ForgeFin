@@ -22,7 +22,7 @@
 
 ## 2. 本仓库现状
 
-`/home/dev/fin/ForgeFin/.agents/skills/` 共 19 个：
+`/home/dev/fin/ForgeFin/.agents/skills/` 共 23 个：
 
 - 来自该库 8 个：`code-review`、`codebase-design`、`diagnosing-bugs`、
   `domain-modeling`、`grill-with-docs`、`grilling`、`improve-codebase-architecture`、`research`
@@ -34,13 +34,18 @@
 已知问题（本次未处理，仅记录）：
 
 1. **未纳入 lock**：`skills-lock.json` 只跟踪 `tailwind-design-system` 与
-   `tauri-v2`，上述 8 个来自该库的 skill 是手工拷贝，无版本锚点。
+   `tauri-v2`，其余 skill 均为手工拷贝，无版本锚点。本轮新增的 4 个同样未写入
+   lock：现有 `computedHash` 与本地 `SKILL.md` 的 sha256 对不上（哈希口径未知），
+   不猜格式以免污染。
 2. **版本漂移**：本地 `domain-modeling` / `grill-with-docs` 是旧版，写
    `CONTEXT.md`；上游已改为 `GLOSSARY.md`。**本仓库裁决保留 `CONTEXT.md` 命名**，
    因此不追上游改名，只按需吸收内容更新。
-3. `TODO.md` 引用的 `docs/业务模块分析.md` 不存在（失效引用）。
+3. `TODO.md` 引用的 `docs/业务模块分析.md` 不存在 → 已改为指向 `docs/analysis/*.md`。
 4. `CONTEXT.md` 旧有条目带「对应表 / 结构体 / 页面路径」，与「词表不承载实现细节」
    的原则冲突（旧格式遗留，未在本轮重写）。
+5. **新增 4 个已安装但已本地化**：`to-spec`、`to-tickets`、`implement`、`tdd`
+   （2026-11-04 装入，各含一段 `## ForgeFin adaptation`，并已改写 frontmatter
+   description）。因此上游更新不能直接覆盖，需手工合并适配段。
 
 ## 3. 文档链与 skill 归属
 
@@ -50,9 +55,9 @@
 |---|---|---|---|---|
 | ① 基础业务文档 | `docs/analysis/*.md`、`docs/开发计划.md`、`docs/uidesign/DESIGN.md` | `grill-with-docs`（只提问对账，不改写） | 即可用 | 已有 5 份分析文档 |
 | ② 领域语言 | `CONTEXT.md`（保留现名） | `domain-modeling` | 即可用 | 词表覆盖约 2%，代码已到多币种/数据汇总 |
-| ④ 验收条件 | `docs/spec/<feature>.md` → 验收条件一节 | `to-spec` | 需适配（无 issue tracker，落本地 md） | 功能级验收**不存在**；`docs/plan/phase1_acceptance.md` 标注为「示例」且被代码片段污染 |
-| ③ 开发 | `TODO.md` 复选框 = 票 + 阻塞边 | `to-tickets` → `implement` | 需适配 | 32 个复选框，无规格来源、无阻塞边、单 `main` 无分支隔离 |
-| ⑤ 覆盖测试 | `docs/测试方案.md`（策略 + 用例清单，与验收条件对号） | `tdd` | **先行票落地前按「不可用」处理**；之后仅限 `src-tauri` | 方案 164 行已写、零落地：全仓 1 个 `#[cfg(test)]`、无 `[dev-dependencies]`、无 `Makefile: test`、无 CI |
+| ④ 验收条件 | `docs/spec/<block>/<feature>.md` → 验收条件一节（六块：system / master-data / voucher / raw-data / banking / reporting） | `to-spec` | 已安装（附 ForgeFin 适配段） | 功能级验收**不存在**；`docs/plan/phase1_acceptance.md` 标注为「示例」且被代码片段污染 |
+| ③ 开发 | `TODO.md` 复选框 = 票 + 阻塞边 | `to-tickets` → `implement` | 已安装（票写进 `TODO.md`，阻塞边内联） | 32 个复选框，无规格来源、无阻塞边、单 `main` 无分支隔离 |
+| ⑤ 覆盖测试 | `docs/测试方案.md`（策略 + 用例清单，与验收条件对号） | `tdd` | **已安装，但先行票落地前按「不可用」处理**；仅限 `src-tauri` | 方案 164 行已写、零落地：全仓 1 个 `#[cfg(test)]`、无 `[dev-dependencies]`、无 `Makefile: test`、无 CI |
 | 收尾 | `docs/changelogs/YYYYMMDD_*.md` | `code-review` 双轴 + `cargo fmt` / `cargo check` | 即可用 | changelog 仅 3 份，明显落后于已交付功能数 |
 
 裁决：`docs/plan/phase*_acceptance.md` 降级为「阶段验收汇总」，功能验收一律下沉
@@ -71,12 +76,12 @@
 | `writing-for-agents` | 编写/修改 `.agents/skills/forgefin-*` 与 `AGENTS.md` 的唯一规范 |
 | `wait-what` | 表述没落地时让 agent 用词表重讲，纯对话零成本 |
 
-### 需适配（依赖先行票或本地载体）
+### 需适配（已安装，附 `## ForgeFin adaptation` 段）
 
 | Skill | 适配内容 |
 |---|---|
-| `to-spec` | 输出改落 `docs/spec/<feature>.md`，不写 tracker |
-| `to-tickets` | 输出改落 `TODO.md` 复选框并标注阻塞边 |
+| `to-spec` | 输出改落 `docs/spec/<block>/<feature>.md`（块目录 6 个，按功能落地处选），不写 tracker；必含可勾选验收条件清单；**一个 spec = 一个可独立验收的交付单元，不按业务块写大 spec** |
+| `to-tickets` | 输出改落 `TODO.md` 复选框，阻塞边内联为「（阻塞于 X）」 |
 | `implement` | 入口挂 `cargo check`，出口挂 `code-review`；禁止并发多实现者（单 `main`） |
 | `tdd` | 仅 `src-tauri`；需先有 `[dev-dependencies]` 与 `Makefile: test` |
 
@@ -114,3 +119,16 @@
 4. 之后才允许对单个功能走 `to-spec → to-tickets → tdd → code-review`
 
 建议落地顺序：②词表（随功能增量补）→ 先行票 → ④规格 → ③票 → ⑤测试。
+
+## 7. 已安装记录（2026-11-04）
+
+来源 `github.com/mattpocock/skills` main 分支，装入 `.agents/skills/`：
+
+| 目录 | 文件 | 与上游的差异 |
+|---|---|---|
+| `to-spec/` | `SKILL.md`、`agents/openai.yaml` | 改写 frontmatter description；追加 `## ForgeFin adaptation`（落 `docs/spec/<block>/`、锁定 6 个块名、禁止按块写大 spec、`CONTEXT.md` 代替 `GLOSSARY.md`、必含验收条件清单、seam 定在 `src-tauri`） |
+| `to-tickets/` | 同上 | description 改写；适配段要求票写进 `TODO.md`、阻塞边内联、禁止 `.scratch/` |
+| `implement/` | 同上 | description 改写；适配段把 typecheck/test 命令钉成 `cargo check` / `cargo test -p forgefin`，并要求先有 `docs/spec/` |
+| `tdd/` | `SKILL.md`、`tests.md`、`mocking.md`、`agents/openai.yaml` | description 改写并标注「Phase 0.0 未完成前不可用」；适配段限定仅 `src-tauri`、禁止前端测试 |
+
+维护约定：上游更新**不能直接覆盖**这四个目录，需手工把适配段落回。`skills-lock.json` 未登记（哈希口径未知，不猜）。

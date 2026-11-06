@@ -18,8 +18,11 @@
 
 ## 二、开发计划
 
+> 先看 `docs/sdd-quickstart.md`：当前实际在用的工作流程、每类文档的唯一权威载体、以及「想查什么该看哪个文件」的总表。
+
 | 文件 | 摘要 |
 |------|------|
+| [docs/sdd-quickstart.md](sdd-quickstart.md) | **SDD 快速上手**：五段链路、单个功能的标准走法、硬门禁、当前阻塞与反模式 |
 | [docs/开发计划.md](开发计划.md) | 总体开发计划与里程碑 |
 | [docs/plan/phase0_plan.md](plan/phase0_plan.md) | Phase 0：基础设施（Pre‑MVP），含数据库、Tauri 命令、认证、公司管理、备份恢复 |
 | [docs/plan/phase1_plan.md](plan/phase1_plan.md) | Phase 1：凭证核心（MVP 核心），含科目、客户/供应商、凭证录入/查询/审核/打印 |
@@ -36,7 +39,11 @@
 |------|------|
 | [docs/companies-selection-plan.md](companies-selection-plan.md) | 公司/账套选择页设计方案 |
 | [docs/company-selection-page-plan.md](company-selection-page-plan.md) | 公司选择页详细设计 |
-| [docs/测试方案.md](测试方案.md) | 项目测试策略与方案 |
+| [docs/测试方案.md](测试方案.md) | 项目测试策略与方案（策略与用例清单；实际执行只看 `cargo test -p forgefin`） |
+| [docs/analysis/agent-skill-adoption.md](analysis/agent-skill-adoption.md) | Agent skill 采纳评估：可用/需适配/暂不用分档、文档链归属、首批先行票 |
+| [docs/analysis/reporting-domain.md](analysis/reporting-domain.md) | 报表块域说明：范围边界 + 7 条块内不变量（供块内所有 spec 共用） |
+| `docs/spec/<block>/<feature>.md` | 功能规格目录（六个业务块：system / master-data / voucher / raw-data / banking / reporting），已有 `reporting/general_ledger.md` |
+| [docs/adr/0001-automated-coverage-boundary.md](adr/0001-automated-coverage-boundary.md) | ADR：自动化测试只覆盖 `src-tauri`，界面由人工按验收条件核对 |
 
 ---
 
