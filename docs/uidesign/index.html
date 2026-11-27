@@ -110,6 +110,14 @@ html.dark .pc-no, html.dark .pc-foot .go, html.dark .mf.on, html.dark .cap-label
 <symbol id="i-token" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><circle cx="8" cy="5.4" r=".9"/><circle cx="10.6" cy="9.4" r=".9"/><circle cx="5.4" cy="9.4" r=".9"/></symbol>
 <symbol id="i-theme" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6a5.4 5.4 0 0 1 0 10.8z"/></symbol>
 <symbol id="i-num" viewBox="0 0 16 16"><path d="M6.2 2.8 5.2 13.2M10.8 2.8 9.8 13.2M2.8 6h10.4M2.4 10h10.4"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-check-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V9"/><path d="M19 21V3"/></symbol>
 </defs></svg>
 
 <div class="app">
@@ -120,27 +128,37 @@ html.dark .pc-no, html.dark .pc-foot .go, html.dark .mf.on, html.dark .cap-label
       <span class="brand-sub">示例账套</span>
     </div>
     <nav class="nav scrollbar-thin" aria-label="主导航">
-      <a class="nav-item" href="index.html"><svg><use href="#i-home"/></svg>首页</a>
-      <a class="nav-item" href="#"><svg><use href="#i-ledger"/></svg>总账</a>
-      <a class="nav-item" href="#"><svg><use href="#i-report"/></svg>报表中心</a>
-      <a class="nav-item" href="#"><svg><use href="#i-receive"/></svg>应收管理</a>
-      <a class="nav-item" href="#"><svg><use href="#i-pay"/></svg>应付管理</a>
-      <a class="nav-item" href="#"><svg><use href="#i-asset"/></svg>固定资产</a>
-      <a class="nav-item" href="#"><svg><use href="#i-cashier"/></svg>出纳管理</a>
-      <a class="nav-item" href="#"><svg><use href="#i-budget"/></svg>预算管理</a>
-      <a class="nav-item" href="#"><svg><use href="#i-tax"/></svg>税务管理</a>
-      <div class="nav-group-title"><svg class="chev"><use href="#i-chev"/></svg>原始凭证<span class="nav-count">8</span></div>
+      <a class="nav-item active" href="index.html" aria-current="page"><svg><use href="#i-home"/></svg>首页</a>
+      <div class="nav-group-title" data-nav-group="ledger"><svg class="chev"><use href="#i-chev"/></svg>总账<span class="nav-count">10</span></div>
+      <a class="nav-item sub" href="voucher-management.html"><svg><use href="#i-file"/></svg>凭证管理</a>
+      <a class="nav-item sub" href="voucher-entry.html"><svg><use href="#i-file-plus"/></svg>凭证录入</a>
+      <a class="nav-item sub" href="voucher-audit.html"><svg><use href="#i-check-square"/></svg>凭证审核</a>
+      <a class="nav-item sub" href="voucher-query.html"><svg><use href="#i-search"/></svg>凭证查询</a>
+      <a class="nav-item sub" href="chart-of-accounts.html"><svg><use href="#i-scale"/></svg>会计科目</a>
+      <a class="nav-item sub" href="contacts.html"><svg><use href="#i-users"/></svg>客户/供应商</a>
+      <a class="nav-item sub" href="account-balance.html"><svg><use href="#i-scale"/></svg>科目余额</a>
+      <a class="nav-item sub" href="detailed-ledger.html"><svg><use href="#i-list"/></svg>明细账</a>
+      <a class="nav-item sub" href="general-ledger.html"><svg><use href="#i-book-open"/></svg>总账</a>
+      <a class="nav-item sub" href="trial-balance.html"><svg><use href="#i-bar-chart"/></svg>试算平衡表</a>
+      <a class="nav-item" href="report-center.html"><svg><use href="#i-report"/></svg>报表中心</a>
+      <a class="nav-item" href="accounts-receivable.html"><svg><use href="#i-receive"/></svg>应收管理</a>
+      <a class="nav-item" href="accounts-payable.html"><svg><use href="#i-pay"/></svg>应付管理</a>
+      <a class="nav-item" href="fixed-assets.html"><svg><use href="#i-asset"/></svg>固定资产</a>
+      <a class="nav-item" href="cashier.html"><svg><use href="#i-cashier"/></svg>出纳管理</a>
+      <a class="nav-item" href="budget.html"><svg><use href="#i-budget"/></svg>预算管理</a>
+      <a class="nav-item" href="tax.html"><svg><use href="#i-tax"/></svg>税务管理</a>
+      <div class="nav-group-title" data-nav-group="raw"><svg class="chev"><use href="#i-chev"/></svg>原始凭证<span class="nav-count">8</span></div>
       <a class="nav-item sub" href="import-center.html"><svg><use href="#i-import"/></svg>导入中心</a>
       <a class="nav-item sub" href="reconciliation.html"><svg><use href="#i-recon"/></svg>对账中心<span class="nav-badge">6</span></a>
-      <a class="nav-item sub" href="#"><svg><use href="#i-audit"/></svg>审计日志</a>
+      <a class="nav-item sub" href="audit-log.html"><svg><use href="#i-audit"/></svg>审计日志</a>
       <a class="nav-item sub" href="bank-flow.html"><svg><use href="#i-bank"/></svg>银行流水</a>
       <a class="nav-item sub" href="order-flow.html"><svg><use href="#i-order"/></svg>订单流水</a>
       <a class="nav-item sub" href="store-collection.html"><svg><use href="#i-store"/></svg>店面收款</a>
-      <a class="nav-item sub" href="#"><svg><use href="#i-chat"/></svg>聊天记录</a>
-      <a class="nav-item sub" href="#"><svg><use href="#i-sum"/></svg>数据汇总</a>
+      <a class="nav-item sub" href="chat-records.html"><svg><use href="#i-chat"/></svg>聊天记录</a>
+      <a class="nav-item sub" href="data-summary.html"><svg><use href="#i-sum"/></svg>数据汇总</a>
       <div class="nav-split"></div>
-      <a class="nav-item" href="#"><svg><use href="#i-book"/></svg>账套管理</a>
-      <a class="nav-item" href="#"><svg><use href="#i-set"/></svg>系统设置</a>
+      <a class="nav-item" href="company-management.html"><svg><use href="#i-book"/></svg>账套管理</a>
+      <a class="nav-item" href="settings.html"><svg><use href="#i-set"/></svg>系统设置</a>
     </nav>
     <div class="nav-foot"><span class="dot"></span>账套正常 · 2026 年度</div>
   </aside>
@@ -167,10 +185,10 @@ html.dark .pc-no, html.dark .pc-foot .go, html.dark .mf.on, html.dark .cap-label
       <div class="page-head" data-od-id="page-head">
         <div>
           <h1>ForgeFin · 原型总览</h1>
-          <p>桌面端财务管理工具的 5 个高保真原型（Tauri 2 + Leptos 0.8）：统一语义 token、浅深双主题、金额等宽右对齐；1440×900 首屏即可看到主要数据。</p>
+          <p>桌面端财务管理工具的 27 个高保真原型（Tauri 2 + Leptos 0.8）：统一语义 token、浅深双主题、金额等宽右对齐；1440×900 首屏即可看到主要数据。</p>
         </div>
         <div class="ph-meta">
-          <span class="tag tag-plain tag-success">5 / 5 已生成</span>
+          <span class="tag tag-plain tag-success">27 / 27 已生成</span>
           <span class="mono">DESIGN.md v1.0</span>
         </div>
       </div>
@@ -266,6 +284,165 @@ html.dark .pc-no, html.dark .pc-foot .go, html.dark .mf.on, html.dark .cap-label
           <p>按日期把订单流水、银行流水与数据汇总三方勾稽，输出差异清单并驱动审核与凭证生成。</p>
           <div class="chips"><span>三方勾稽</span><span>差异清单</span><span>忽略差异留痕</span></div>
           <div class="pc-foot"><span class="route">reconciliation.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+
+        <a class="pcard" href="account-balance.html" data-od-id="card-account-balance">
+          <div class="pc-top"><span class="pc-no">F5</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>科目余额表</h2>
+          <p>按科目维度汇总期初余额、本期借贷发生与期末余额，借贷平衡校验兜底，可导出 Excel 与打印。</p>
+          <div class="chips"><span>六列余额对照</span><span>借贷平衡校验</span><span>导出 / 打印</span></div>
+          <div class="pc-foot"><span class="route">account-balance.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+
+        <a class="pcard" href="general-ledger.html" data-od-id="card-general-ledger">
+          <div class="pc-top"><span class="pc-no">F6</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>总账</h2>
+          <p>按科目汇总期初、本期借贷发生与期末余额，顶部 KPI 看借贷合计与有发生额科目，行详情抽屉查看凭证。</p>
+          <div class="chips"><span>KPI 合计条</span><span>借贷不平衡提示</span><span>科目详情抽屉</span></div>
+          <div class="pc-foot"><span class="route">general-ledger.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+
+        <a class="pcard" href="detailed-ledger.html" data-od-id="card-detailed-ledger">
+          <div class="pc-top"><span class="pc-no">F7</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>明细账</h2>
+          <p>左侧科目树选择科目，右侧逐笔展开借贷发生，带本月合计与本年累计，点击行查看凭证。</p>
+          <div class="chips"><span>科目树导航</span><span>本月 / 本年累计</span><span>凭证抽屉</span></div>
+          <div class="pc-foot"><span class="route">detailed-ledger.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+
+        <a class="pcard" href="trial-balance.html" data-od-id="card-trial-balance">
+          <div class="pc-top"><span class="pc-no">F8</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>试算平衡表</h2>
+          <p>期初 / 本期 / 期末六列借贷对照，自动校验借贷是否平衡，不平时红条提示差额并支持导出。</p>
+          <div class="chips"><span>六列借贷对照</span><span>平衡校验条</span><span>导出 Excel</span></div>
+          <div class="pc-foot"><span class="route">trial-balance.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+
+        <a class="pcard" href="report-center.html" data-od-id="card-report-center">
+          <div class="pc-top"><span class="pc-no">F10</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>报表中心</h2>
+          <p>在报表目录选模板，配置生成参数（期间、口径）后生成报表，历史记录可预览、导出与定时生成。</p>
+          <div class="chips"><span>报表目录</span><span>生成参数</span><span>生成记录</span></div>
+          <div class="pc-foot"><span class="route">report-center.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="accounts-receivable.html" data-od-id="card-account-receivable">
+          <div class="pc-top"><span class="pc-no">F11</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>应收管理</h2>
+          <p>按客户跟踪期初 / 新增 / 收回 / 期末，账龄分布与信用额度使用率一览，逾期标红，支持对账单与收款登记。</p>
+          <div class="chips"><span>客户账龄</span><span>期末=期初+新增−收回</span><span>对账单 / 收款</span></div>
+          <div class="pc-foot"><span class="route">account-receivable.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="accounts-payable.html" data-od-id="card-accounts-payable">
+          <div class="pc-top"><span class="pc-no">F12</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>应付管理</h2>
+          <p>按供应商跟踪应付余额与付款条件，未来 4 周付款排期一屏可读，到期与逾期分色提示。</p>
+          <div class="chips"><span>供应商账龄</span><span>付款排期</span><span>付款登记</span></div>
+          <div class="pc-foot"><span class="route">accounts-payable.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="fixed-assets.html" data-od-id="card-fixed-assets">
+          <div class="pc-top"><span class="pc-no">F13</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>固定资产</h2>
+          <p>资产卡片、累计折旧与净值联动，整批计提本月折旧并二次确认，处置需填写原因并留痕。</p>
+          <div class="chips"><span>折旧计提</span><span>净值联动</span><span>处置留痕</span></div>
+          <div class="pc-foot"><span class="route">fixed-assets.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="cashier.html" data-od-id="card-cashier">
+          <div class="pc-top"><span class="pc-no">F14</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>出纳管理</h2>
+          <p>现金与银行账户余额概览 + 日记账逐笔余额递推，银行对账弹窗展示未达账项与调节后余额。</p>
+          <div class="chips"><span>账户概览</span><span>余额递推</span><span>银行对账</span></div>
+          <div class="pc-foot"><span class="route">cashier.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="budget.html" data-od-id="card-budget">
+          <div class="pc-top"><span class="pc-no">F15</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>预算管理</h2>
+          <p>年度预算与执行率逐项对照，超支与接近超支分色，预算调整必须填写原因。</p>
+          <div class="chips"><span>执行率进度</span><span>超支预警</span><span>预算调整</span></div>
+          <div class="pc-foot"><span class="route">budget.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="tax.html" data-od-id="card-tax">
+          <div class="pc-top"><span class="pc-no">F16</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>税务管理</h2>
+          <p>按税种跟踪应纳税额 / 已缴 / 待缴，申报与缴款二次确认，抽屉展示计税过程与申报编号。</p>
+          <div class="chips"><span>税额计算</span><span>申报状态流转</span><span>缴款留痕</span></div>
+          <div class="pc-foot"><span class="route">tax.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="voucher-management.html" data-od-id="card-voucher-management">
+          <div class="pc-top"><span class="pc-no">F17</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>凭证管理</h2>
+          <p>凭证汇总行 + 展开分录子表 + 常驻 420px 详情面板，含审核日志与行内审核（二次确认）。</p>
+          <div class="chips"><span>汇总行 + 分录展开</span><span>常驻详情面板</span><span>行内审核</span></div>
+          <div class="pc-foot"><span class="route">voucher-management.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="voucher-entry.html" data-od-id="card-voucher-entry">
+          <div class="pc-top"><span class="pc-no">F18</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>凭证录入</h2>
+          <p>四种凭证类型切换、分录行借贷互斥、借贷平衡实时校验，不平衡时主按钮置灰。</p>
+          <div class="chips"><span>借贷平衡校验</span><span>科目选择</span><span>四类型切换</span></div>
+          <div class="pc-foot"><span class="route">voucher-entry.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="voucher-audit.html" data-od-id="card-voucher-audit">
+          <div class="pc-top"><span class="pc-no">F19</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>凭证审核</h2>
+          <p>待审队列 + 批量审核 + 审核意见，进度条展示审核完成度，借贷不平凭证自动禁止审核。</p>
+          <div class="chips"><span>批量审核</span><span>审核意见必填</span><span>不平禁止审核</span></div>
+          <div class="pc-foot"><span class="route">voucher-audit.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="voucher-query.html" data-od-id="card-voucher-query">
+          <div class="pc-top"><span class="pc-no">F20</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>凭证查询</h2>
+          <p>多条件检索 + 常用方案 chip + 列排序，结果可导出，抽屉查看完整凭证。</p>
+          <div class="chips"><span>多条件检索</span><span>常用方案</span><span>列排序</span></div>
+          <div class="pc-foot"><span class="route">voucher-query.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="chart-of-accounts.html" data-od-id="card-chart-of-accounts">
+          <div class="pc-top"><span class="pc-no">F21</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>会计科目</h2>
+          <p>左侧科目树按级次缩进，右侧详情与 720px 新增/编辑弹窗；无发生额才允许删除。</p>
+          <div class="chips"><span>科目树</span><span>余额方向</span><span>停用校验</span></div>
+          <div class="pc-foot"><span class="route">chart-of-accounts.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="contacts.html" data-od-id="card-contacts">
+          <div class="pc-top"><span class="pc-no">F22</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>客户/供应商</h2>
+          <p>客户与供应商统一维护，敏感字段脱敏，抽屉展示最近往来与操作记录。</p>
+          <div class="chips"><span>客户/供应商</span><span>脱敏展示</span><span>往来轨迹</span></div>
+          <div class="pc-foot"><span class="route">contacts.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="data-summary.html" data-od-id="card-data-summary">
+          <div class="pc-top"><span class="pc-no">F23</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>数据汇总</h2>
+          <p>由银行/订单/店面收款派生，实际收入 = 支付金额 − 手续费，可整批生成凭证。</p>
+          <div class="chips"><span>来源追溯</span><span>手续费勾稽</span><span>整批生成凭证</span></div>
+          <div class="pc-foot"><span class="route">data-summary.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="chat-records.html" data-od-id="card-chat-records">
+          <div class="pc-top"><span class="pc-no">F24</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>聊天记录</h2>
+          <p>会话 + 消息流 + 右侧抽取卡三栏，从聊天上报中解析单据并生成店面收款草稿。</p>
+          <div class="chips"><span>三栏抽取</span><span>置信度标签</span><span>生成收款草稿</span></div>
+          <div class="pc-foot"><span class="route">chat-records.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="audit-log.html" data-od-id="card-audit-log">
+          <div class="pc-top"><span class="pc-no">F25</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>审计日志</h2>
+          <p>只读追溯：操作人 / 类型 / 对象 / 变更前后对照，支持按危险操作筛选与导出。</p>
+          <div class="chips"><span>只读追溯</span><span>变更前→后</span><span>危险操作筛选</span></div>
+          <div class="pc-foot"><span class="route">audit-log.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="company-management.html" data-od-id="card-company-management">
+          <div class="pc-top"><span class="pc-no">F26</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>账套管理</h2>
+          <p>一账套一库的可视化入口：卡片式账套、切换二次确认、备份与数据概况。</p>
+          <div class="chips"><span>账套卡片</span><span>切换隔离</span><span>备份入口</span></div>
+          <div class="pc-foot"><span class="route">company-management.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
+        </a>
+        <a class="pcard" href="settings.html" data-od-id="card-settings">
+          <div class="pc-top"><span class="pc-no">F27</span><span class="tag tag-plain tag-success">已生成</span></div>
+          <h2>系统设置</h2>
+          <p>用户管理 + 备份恢复 + 偏好设置三个 Tab，恢复备份须写明覆盖范围与影响条数。</p>
+          <div class="chips"><span>用户角色</span><span>备份恢复</span><span>主题与密度</span></div>
+          <div class="pc-foot"><span class="route">settings.html</span><span class="go">查看入口<svg class="ico"><use href="#i-arrow"/></svg></span></div>
         </a>
       </div>
 

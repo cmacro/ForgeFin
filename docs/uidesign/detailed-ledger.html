@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>明细账 · ForgeFin</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* ===== 共享基础（沿用 bank-flow.html / account-balance.html 的壳层辅助） ===== */
+.ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.nav-item.sub { padding: 5px 16px 5px 32px; font-size: 12.5px; }
+.nav-item.sub svg { width: 13px; height: 13px; }
+.nav-group-title { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 16px 3px; font-size: 11px; letter-spacing: .04em; color: var(--color-sidebar-muted); }
+.nav-group-title .chev { width: 11px; height: 11px; }
+.nav-count { margin-left: auto; font-size: 10.5px; color: var(--color-sidebar-muted); }
+.nav-split { height: 1px; margin: 6px 12px; background: var(--color-sidebar-hover); }
+.btn .ico { width: 14px; height: 14px; }
+.theme-toggle .i-sun { display: none; }
+html.dark .theme-toggle .i-sun { display: block; }
+html.dark .theme-toggle .i-moon { display: none; }
+
+/* ===== 两栏布局 ===== */
+.ledger-layout { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; }
+
+/* ---- 左侧科目树 ---- */
+.tree-pane {
+  flex: 0 0 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.tree-search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+.tree-search .ico { width: 14px; height: 14px; color: var(--color-tertiary); flex: 0 0 auto; }
+.tree-search .input { flex: 1 1 auto; min-width: 0; height: 30px; font-size: 12.5px; }
+.tree-scroll { flex: 1 1 auto; overflow: auto; padding: 6px 6px 12px; }
+
+.tnode-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--color-secondary);
+  text-align: left;
+  transition: background var(--transition-fast);
+}
+.tnode-row:hover { background: var(--color-surface-hover); }
+.tnode-row:active { background: var(--color-surface-active); }
+.tnode-row:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+.tnode-chev {
+  width: 14px; height: 14px;
+  flex: 0 0 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--color-tertiary);
+}
+.tnode-chev svg { width: 12px; height: 12px; transition: transform var(--transition-fast); }
+.tnode-chev.collapsed svg { transform: rotate(-90deg); }
+.tnode-code { flex: 0 0 auto; font-family: var(--mono); font-size: 11px; color: var(--color-tertiary); }
+.tnode-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnode-row.leaf { cursor: pointer; }
+.tnode-row.leaf.selected { background: var(--color-brand-soft); }
+.tnode-row.leaf.selected .tnode-name { color: var(--color-brand-active); font-weight: 500; }
+.tnode-row.leaf.selected .tnode-code { color: var(--color-brand); }
+html.dark .tnode-row.leaf.selected .tnode-name { color: var(--color-brand-hover); }
+.tnode-empty { padding: 16px 10px; font-size: 12px; color: var(--color-tertiary); text-align: center; }
+
+/* ---- 右侧明细区 ---- */
+.detail-pane { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+
+.ledger-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.lh-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.lh-account { font-size: 17px; font-weight: 600; color: var(--color-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lh-meta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.lh-item { display: inline-flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--color-tertiary); white-space: nowrap; }
+.lh-item b { font-family: var(--mono); font-weight: 600; font-size: 12.5px; color: var(--color-secondary); }
+.lh-item .seg { color: var(--color-disabled); }
+
+/* ---- 明细表 ---- */
+.table-wrap { position: relative; }
+.led-table { table-layout: fixed; min-width: 1160px; }
+.led-table thead th { padding: 7px 10px; }
+.led-table tbody td { height: 30px; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.led-table td.money { text-align: right; font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.led-table td.money.dash { color: var(--color-tertiary); }
+.led-table td.money.neg { color: var(--color-danger); }
+.led-table .mono-sm { font-family: var(--mono); font-size: 11.5px; color: var(--color-secondary); }
+.led-table .dir { color: var(--color-secondary); font-variant-numeric: tabular-nums; }
+.led-table .opp { color: var(--color-secondary); }
+.led-table .opp .code { font-family: var(--mono); font-size: 11px; color: var(--color-tertiary); margin-right: 4px; }
+
+/* 本月合计 / 本年累计 */
+.led-table tr.month-total td { background: var(--color-surface-alt); font-weight: 600; color: var(--color-primary); border-bottom: 1px solid var(--color-border); }
+.led-table tr.month-total td.money { color: var(--color-primary); }
+.led-table tr.year-total td { background: var(--color-brand-soft); font-weight: 700; color: var(--color-primary); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.led-table tr.year-total td.money { color: var(--color-brand-active); }
+html.dark .led-table tr.year-total td.money { color: var(--color-brand-hover); }
+.led-table .sum-label { color: var(--color-secondary); }
+
+.ops-link { border: 0; background: none; padding: 0; font-size: 12.5px; color: var(--color-brand-active); cursor: pointer; }
+.ops-link:hover { text-decoration: underline; }
+html.dark .ops-link { color: var(--color-brand-hover); }
+
+/* 空态 */
+.table-empty {
+  display: none;
+  min-height: 360px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px;
+  text-align: center;
+  background: var(--color-surface);
+}
+.table-empty.show { display: flex; }
+.table-empty .empty-ico {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  color: var(--color-tertiary);
+}
+.table-empty .empty-ico .ico { width: 18px; height: 18px; }
+.table-empty .empty-title { font-size: 14px; font-weight: 600; color: var(--color-secondary); }
+.table-empty .empty-desc { font-size: 12.5px; color: var(--color-tertiary); max-width: 420px; }
+
+/* 页脚 */
+.status-bar b { font-family: var(--mono); font-weight: 600; color: var(--color-secondary); }
+
+/* ===== 凭证抽屉 ===== */
+.drawer { width: 480px; }
+.drawer-head .mono { margin-left: auto; font-size: 11.5px; color: var(--color-tertiary); }
+.drawer-body { gap: 14px; }
+.d-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--color-secondary); }
+.d-title::before { content: ""; width: 2px; height: 11px; border-radius: 1px; background: var(--color-brand); }
+.d-sec { display: flex; flex-direction: column; gap: 8px; }
+.kv2 { grid-template-columns: 82px 1fr; font-size: 12.5px; gap: 7px 10px; }
+.kv2 dd.mono { font-size: 12px; }
+
+.vch-table { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; font-size: 12px; }
+.vch-head, .vch-row, .vch-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 96px 96px;
+  gap: 8px;
+  padding: 7px 10px;
+  align-items: center;
+}
+.vch-head { background: var(--color-surface-alt); color: var(--color-tertiary); font-size: 11.5px; border-bottom: 1px solid var(--color-border); }
+.vch-row { border-bottom: 1px solid var(--color-border-light); color: var(--color-secondary); }
+.vch-row:last-of-type { border-bottom: 0; }
+.vch-row .acc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vch-row .memo { color: var(--color-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vch-row .num { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+.vch-row .num.dash { color: var(--color-tertiary); }
+.vch-total { background: var(--color-surface-alt); border-top: 1px solid var(--color-border); font-weight: 600; color: var(--color-primary); }
+.vch-total .num { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* toast */
+.toast { position: fixed; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--color-primary); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--transition-fast), transform var(--transition-fast); z-index: 60; }
+.toast.show { opacity: 1; transform: none; }
+.toast .ico { width: 14px; height: 14px; color: var(--color-brand); }
+html.dark .toast .ico { color: var(--color-brand-hover); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.5l5.5 4.7V13a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5z"/><path d="M6.3 13.5V9.4h3.4v4.1"/></symbol>
+<symbol id="i-ledger" viewBox="0 0 16 16"><path d="M3.2 2.6h8.3a1.3 1.3 0 0 1 1.3 1.3v9.5H4.5a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M3.2 11.3a1.3 1.3 0 0 1 1.3-1.3h8.3"/></symbol>
+<symbol id="i-report" viewBox="0 0 16 16"><path d="M2.5 13.5h11"/><path d="M4.7 11V7.4M8 11V4.4M11.3 11V8.8"/></symbol>
+<symbol id="i-receive" viewBox="0 0 16 16"><path d="M8 2.8v6.6M5.4 6.8 8 9.4l2.6-2.6"/><path d="M2.8 11.6v1.6h10.4v-1.6"/></symbol>
+<symbol id="i-pay" viewBox="0 0 16 16"><path d="M8 13.2V6.6M5.4 9.2 8 6.6l2.6 2.6"/><path d="M2.8 4.4V2.8h10.4v1.6"/></symbol>
+<symbol id="i-asset" viewBox="0 0 16 16"><path d="M2.6 5.4 8 2.6l5.4 2.8v5.2L8 13.4l-5.4-2.8z"/><path d="M2.6 5.4 8 8.2l5.4-2.8M8 8.2v5.2"/></symbol>
+<symbol id="i-cashier" viewBox="0 0 16 16"><path d="M2.6 5.4h10.8v7.2H2.6z"/><path d="M2.6 5.4 11 2.8v2.6"/><path d="M10.6 9h2.8"/></symbol>
+<symbol id="i-budget" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6V8h5.4"/></symbol>
+<symbol id="i-tax" viewBox="0 0 16 16"><path d="M12 4 4 12"/><circle cx="4.8" cy="4.8" r="1.5"/><circle cx="11.2" cy="11.2" r="1.5"/></symbol>
+<symbol id="i-import" viewBox="0 0 16 16"><path d="M8 10.4V2.8M5.4 5.4 8 2.8l2.6 2.6"/><path d="M2.8 10.2v3h10.4v-3"/></symbol>
+<symbol id="i-recon" viewBox="0 0 16 16"><path d="M2.8 6h9.4L9.8 3.6"/><path d="M13.2 10H3.8l2.4 2.4"/></symbol>
+<symbol id="i-audit" viewBox="0 0 16 16"><path d="M2.8 3.4h7.4M2.8 7h5.4M2.8 10.6h3.6"/><path d="M9.6 11.2l1.7 1.7 2.9-3.3"/></symbol>
+<symbol id="i-bank" viewBox="0 0 16 16"><path d="M2.6 6.4 8 3l5.4 3.4"/><path d="M4.2 6.9v5M8 6.9v5M11.8 6.9v5M2.6 13.2h10.8"/></symbol>
+<symbol id="i-order" viewBox="0 0 16 16"><path d="M4 2.8h8v10.4l-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M6 6.2h4M6 9h4"/></symbol>
+<symbol id="i-store" viewBox="0 0 16 16"><path d="M3 6.6h10V13H3z"/><path d="M2.8 6.6 3.9 3h8.2l1.1 3.6M6.4 9.6h3.2"/></symbol>
+<symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.8 3.4h10.4v7.2H7.6L4.2 13.2v-2.6H2.8z"/></symbol>
+<symbol id="i-sum" viewBox="0 0 16 16"><rect x="2.6" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="9" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="2.6" y="9" width="4.4" height="4.4" rx=".8"/><rect x="9" y="9" width="4.4" height="4.4" rx=".8"/></symbol>
+<symbol id="i-book" viewBox="0 0 16 16"><rect x="2.6" y="3" width="10.8" height="4" rx="1"/><rect x="2.6" y="9" width="10.8" height="4" rx="1"/></symbol>
+<symbol id="i-set" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.6v1.8M8 11.6v1.8M2.6 8h1.8M11.6 8h1.8M4.2 4.2l1.3 1.3M10.5 10.5l1.3 1.3M11.8 4.2l-1.3 1.3M5.5 10.5l-1.3 1.3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.6 6.4 8 9.8l3.4-3.4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 16 16"><path d="M12.8 8a4.8 4.8 0 1 1-1.4-3.4"/><path d="M13 2.6v3.2h-3.2"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9.4 4.4 13 8l-3.6 3.6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.8 13.6 13H2.4z"/><path d="M8 6.6v3.2M8 11.6v.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.2 8.4 6.4 11.6 12.8 4.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.2" cy="7.2" r="4.4"/><path d="M10.6 10.6 13.6 13.6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.8 4.2h10.4L9.2 8.8v4.4l-2.4-1.4V8.8z"/></symbol>
+<symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.8v7M5.4 7.2 8 9.8l2.6-2.6"/><path d="M2.8 12.4h10.4"/></symbol>
+<symbol id="i-close" viewBox="0 0 16 16"><path d="M4.4 4.4 11.6 11.6M11.6 4.4 4.4 11.6"/></symbol>
+<symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></symbol>
+<symbol id="i-moon" viewBox="0 0 16 16"><path d="M12.6 9.6A5.2 5.2 0 0 1 6.4 3.4 5.4 5.4 0 1 0 12.6 9.6z"/></symbol>
+<symbol id="i-doc" viewBox="0 0 16 16"><path d="M4.6 2.8h4.6l2.2 2.2v8.2H4.6z"/><path d="M9.2 2.8V5h2.2M6.6 8h2.8M6.6 10.4h2.8"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-check-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V9"/><path d="M19 21V3"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sidebar" data-od-id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div class="brand-name">ForgeFin</div>
+      <span class="brand-sub">示例账套</span>
+    </div>
+    <nav class="nav scrollbar-thin" aria-label="主导航">
+      <a class="nav-item" href="index.html"><svg><use href="#i-home"/></svg>首页</a>
+      <div class="nav-group-title" data-nav-group="ledger"><svg class="chev"><use href="#i-chev"/></svg>总账<span class="nav-count">10</span></div>
+      <a class="nav-item sub" href="voucher-management.html"><svg><use href="#i-file"/></svg>凭证管理</a>
+      <a class="nav-item sub" href="voucher-entry.html"><svg><use href="#i-file-plus"/></svg>凭证录入</a>
+      <a class="nav-item sub" href="voucher-audit.html"><svg><use href="#i-check-square"/></svg>凭证审核</a>
+      <a class="nav-item sub" href="voucher-query.html"><svg><use href="#i-search"/></svg>凭证查询</a>
+      <a class="nav-item sub" href="chart-of-accounts.html"><svg><use href="#i-scale"/></svg>会计科目</a>
+      <a class="nav-item sub" href="contacts.html"><svg><use href="#i-users"/></svg>客户/供应商</a>
+      <a class="nav-item sub" href="account-balance.html"><svg><use href="#i-scale"/></svg>科目余额</a>
+      <a class="nav-item sub active" href="detailed-ledger.html" aria-current="page"><svg><use href="#i-list"/></svg>明细账</a>
+      <a class="nav-item sub" href="general-ledger.html"><svg><use href="#i-book-open"/></svg>总账</a>
+      <a class="nav-item sub" href="trial-balance.html"><svg><use href="#i-bar-chart"/></svg>试算平衡表</a>
+      <a class="nav-item" href="report-center.html"><svg><use href="#i-report"/></svg>报表中心</a>
+      <a class="nav-item" href="accounts-receivable.html"><svg><use href="#i-receive"/></svg>应收管理</a>
+      <a class="nav-item" href="accounts-payable.html"><svg><use href="#i-pay"/></svg>应付管理</a>
+      <a class="nav-item" href="fixed-assets.html"><svg><use href="#i-asset"/></svg>固定资产</a>
+      <a class="nav-item" href="cashier.html"><svg><use href="#i-cashier"/></svg>出纳管理</a>
+      <a class="nav-item" href="budget.html"><svg><use href="#i-budget"/></svg>预算管理</a>
+      <a class="nav-item" href="tax.html"><svg><use href="#i-tax"/></svg>税务管理</a>
+      <div class="nav-group-title" data-nav-group="raw"><svg class="chev"><use href="#i-chev"/></svg>原始凭证<span class="nav-count">8</span></div>
+      <a class="nav-item sub" href="import-center.html"><svg><use href="#i-import"/></svg>导入中心</a>
+      <a class="nav-item sub" href="reconciliation.html"><svg><use href="#i-recon"/></svg>对账中心<span class="nav-badge">6</span></a>
+      <a class="nav-item sub" href="audit-log.html"><svg><use href="#i-audit"/></svg>审计日志</a>
+      <a class="nav-item sub" href="bank-flow.html"><svg><use href="#i-bank"/></svg>银行流水</a>
+      <a class="nav-item sub" href="order-flow.html"><svg><use href="#i-order"/></svg>订单流水</a>
+      <a class="nav-item sub" href="store-collection.html"><svg><use href="#i-store"/></svg>店面收款</a>
+      <a class="nav-item sub" href="chat-records.html"><svg><use href="#i-chat"/></svg>聊天记录</a>
+      <a class="nav-item sub" href="data-summary.html"><svg><use href="#i-sum"/></svg>数据汇总</a>
+      <div class="nav-split"></div>
+      <a class="nav-item" href="company-management.html"><svg><use href="#i-book"/></svg>账套管理</a>
+      <a class="nav-item" href="settings.html"><svg><use href="#i-set"/></svg>系统设置</a>
+    </nav>
+    <div class="nav-foot"><span class="dot"></span>账套正常 · 2026 年度</div>
+  </aside>
+
+  <div class="main">
+    <header class="header" data-od-id="header">
+      <div class="crumb">
+        <span class="crumb-group">总账</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current">明细账</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn theme-toggle" id="theme-btn" data-od-id="theme-toggle" aria-label="切换浅色或深色主题">
+          <svg class="ico i-sun"><use href="#i-sun"/></svg>
+          <svg class="ico i-moon"><use href="#i-moon"/></svg>
+          <span id="theme-label">深色</span>
+        </button>
+        <button class="btn btn-icon" id="refresh-btn" title="刷新" aria-label="刷新"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="ledger-layout" data-od-id="ledger-layout">
+        <aside class="tree-pane" data-od-id="account-tree">
+          <div class="tree-search" data-od-id="tree-search">
+            <svg class="ico"><use href="#i-search"/></svg>
+            <input class="input" id="tree-q" type="search" placeholder="按编码 / 名称搜索" aria-label="搜索科目">
+          </div>
+          <div class="tree-scroll scrollbar-thin" id="tree-list"></div>
+        </aside>
+
+        <section class="detail-pane" data-od-id="ledger-detail">
+          <div class="ledger-head" data-od-id="ledger-head">
+            <div class="lh-main">
+              <div class="lh-account" id="lh-account">1002.01 基本存款账户</div>
+              <div class="lh-meta">
+                <span class="lh-item">期间 <b>2026-01-01<span class="seg"> 至 </span>2026-10-31</b></span>
+                <span class="lh-item">期初余额 <b id="lh-ob">借 1,600,000.00</b></span>
+                <span class="lh-item">币种 <b>人民币</b></span>
+              </div>
+            </div>
+            <button class="btn" id="export-btn" data-od-id="export-excel"><svg class="ico"><use href="#i-download"/></svg>导出 Excel</button>
+          </div>
+
+          <div class="table-wrap scrollbar-thin" data-od-id="ledger-table">
+            <table class="data-table led-table" id="led-table">
+              <colgroup>
+                <col style="width:96px"><col style="width:128px"><col>
+                <col style="width:150px"><col style="width:124px"><col style="width:124px">
+                <col style="width:52px"><col style="width:132px"><col style="width:82px">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>日期</th><th>凭证字号</th><th>摘要</th><th>对方科目</th>
+                  <th class="num">借方</th><th class="num">贷方</th><th class="num">方向</th><th class="num">余额</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div class="table-empty" id="table-empty" data-od-id="table-empty">
+              <div class="empty-ico"><svg class="ico"><use href="#i-doc"/></svg></div>
+              <div class="empty-title">该科目本期无发生额</div>
+              <div class="empty-desc">切换期间或选择其他科目后查看逐笔明细。</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="status-bar" data-od-id="page-footer">
+        <div class="footer-stats"><span class="footer-hint">选中单元格或拖拽框选区域，页脚显示合计 / 平均 / 数量 / 最大 / 最小</span></div>
+        <div class="footer-right">
+          <span class="footer-total">共 0 行</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" aria-hidden="true" data-od-id="voucher-drawer">
+  <div class="drawer-head">
+    <h2 id="d-title">记账凭证</h2>
+    <span class="mono" id="d-vch"></span>
+    <button class="btn btn-icon btn-ghost" id="d-close" aria-label="关闭凭证"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body scrollbar-thin" id="d-body"></div>
+  <div class="drawer-foot">
+    <button class="btn" id="d-close2">关闭</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="ico"><use href="#i-check"/></svg><span id="toast-text"></span></div>
+
+<script>
+(function () {
+  /* ============================================================
+     科目树数据 · 沿用 account-balance.html 的 ACCOUNTS（含 children 层级）
+     ob 为有符号期初余额（借为正、贷为负）
+     ============================================================ */
+  var ACCOUNTS = [
+    { code: '1001', name: '库存现金', ob: 80000, dba: 1150000, cra: 1090000, dbu: 0, cru: 0 },
+    { code: '1002', name: '银行存款', children: [
+      { code: '1002.01', name: '基本存款账户', ob: 1600000, dba: 6200000, cra: 5137000, dbu: 0, cru: 63000 },
+      { code: '1002.02', name: '一般存款账户', ob: 600000, dba: 1800000, cra: 1600000, dbu: 0, cru: 0 }
+    ]},
+    { code: '1122', name: '应收账款', ob: 1600000, dba: 6400000, cra: 5600000, dbu: 0, cru: 0 },
+    { code: '1405', name: '库存商品', ob: 2100000, dba: 4480000, cra: 4100000, dbu: 120000, cru: 0 },
+    { code: '1601', name: '固定资产', ob: 3200000, dba: 600000, cra: 90000, dbu: 0, cru: 0 },
+    { code: '2202', name: '应付账款', ob: -1400000, dba: 5200000, cra: 5780000, dbu: 0, cru: 120000 },
+    { code: '2221', name: '应交税费', children: [
+      { code: '2221.01', name: '应交增值税', ob: -200000, dba: 3200000, cra: 3350000, dbu: 0, cru: 0 },
+      { code: '2221.02', name: '应交城市维护建设税及教育费附加', ob: -60000, dba: 480000, cra: 520000, dbu: 0, cru: 0 },
+      { code: '2221.03', name: '应交企业所得税', ob: -120000, dba: 620000, cra: 630000, dbu: 0, cru: 0 },
+      { code: '2221.04', name: '代扣代缴个人所得税', ob: 0, dba: 240000, cra: 240000, dbu: 0, cru: 0 }
+    ]},
+    { code: '4001', name: '实收资本', ob: -7400000, dba: 0, cra: 400000, dbu: 0, cru: 0 },
+    { code: '6001', name: '主营业务收入', ob: 0, dba: 60000, cra: 8200000, dbu: 0, cru: 0 },
+    { code: '6401', name: '主营业务成本', ob: 0, dba: 4100000, cra: 0, dbu: 0, cru: 0 },
+    { code: '6602', name: '管理费用', children: [
+      { code: '6602.01', name: '职工薪酬', children: [
+        { code: '6602.01.01', name: '工资', ob: 0, dba: 640000, cra: 0, dbu: 0, cru: 0 },
+        { code: '6602.01.02', name: '社保公积金', children: [
+          { code: '6602.01.02.01', name: '基本养老保险', ob: 0, dba: 120000, cra: 0, dbu: 0, cru: 0 },
+          { code: '6602.01.02.02', name: '住房公积金', ob: 0, dba: 60000, cra: 0, dbu: 0, cru: 0 }
+        ]}
+      ]},
+      { code: '6602.02', name: '办公费', ob: 0, dba: 295000, cra: 0, dbu: 15000, cru: 0 },
+      { code: '6602.03', name: '差旅费', ob: 0, dba: 250000, cra: 0, dbu: 0, cru: 0 }
+    ]},
+    { code: '6603', name: '销售费用', children: [
+      { code: '6603.01', name: '广告费', ob: 0, dba: 512000, cra: 0, dbu: 48000, cru: 0 },
+      { code: '6603.02', name: '运输费', ob: 0, dba: 330000, cra: 0, dbu: 0, cru: 0 }
+    ]}
+  ];
+
+  /* ============================================================
+     明细账流水 · 1002.01 基本存款账户 · 2026-01 至 2026-10
+     已审核口径：本期借 6,200,000.00 = 本期贷 5,137,000.00
+     期末余额 2,663,000.00 = 期初 1,600,000.00 + 借 − 贷（与科目余额表一致）
+     ============================================================ */
+  var DATA = [
+    { d: '2026-01-05', vch: '记-2026-01-003', memo: '收到货款', opp: '1122', db: 420000, cr: 0 },
+    { d: '2026-01-12', vch: '记-2026-01-012', memo: '支付货款', opp: '2202', db: 0, cr: 350000 },
+    { d: '2026-01-25', vch: '记-2026-01-025', memo: '支付工资', opp: '6602.01.01', db: 0, cr: 420000 },
+    { d: '2026-02-10', vch: '记-2026-02-008', memo: '收到货款', opp: '6001', db: 560000, cr: 0 },
+    { d: '2026-02-18', vch: '记-2026-02-018', memo: '采购商品', opp: '1405', db: 0, cr: 185000 },
+    { d: '2026-03-08', vch: '记-2026-03-006', memo: '收到货款', opp: '1122', db: 720000, cr: 0 },
+    { d: '2026-03-15', vch: '记-2026-03-014', memo: '采购商品', opp: '1405', db: 0, cr: 520000 },
+    { d: '2026-03-25', vch: '记-2026-03-022', memo: '支付工资', opp: '6602.01.01', db: 0, cr: 430000 },
+    { d: '2026-04-12', vch: '记-2026-04-010', memo: '收到货款', opp: '6001', db: 800000, cr: 0 },
+    { d: '2026-04-20', vch: '记-2026-04-019', memo: '支付货款', opp: '2202', db: 0, cr: 560000 },
+    { d: '2026-04-28', vch: '记-2026-04-026', memo: '报销差旅费', opp: '6602.03', db: 0, cr: 190000 },
+    { d: '2026-05-06', vch: '记-2026-05-004', memo: '收到货款', opp: '1122', db: 660000, cr: 0 },
+    { d: '2026-05-15', vch: '记-2026-05-013', memo: '缴纳税费', opp: '2221', db: 0, cr: 435000 },
+    { d: '2026-05-22', vch: '记-2026-05-019', memo: '购买办公用品', opp: '6602.02', db: 0, cr: 30000 },
+    { d: '2026-06-09', vch: '记-2026-06-006', memo: '收到货款', opp: '6001', db: 740000, cr: 0 },
+    { d: '2026-06-18', vch: '记-2026-06-014', memo: '采购商品', opp: '1405', db: 0, cr: 480000 },
+    { d: '2026-06-26', vch: '记-2026-06-022', memo: '缴纳税费', opp: '2221', db: 0, cr: 195000 },
+    { d: '2026-07-07', vch: '记-2026-07-005', memo: '收到货款', opp: '1122', db: 780000, cr: 0 },
+    { d: '2026-07-16', vch: '记-2026-07-015', memo: '支付工资', opp: '6602.01.01', db: 0, cr: 440000 },
+    { d: '2026-08-11', vch: '记-2026-08-008', memo: '收到货款', opp: '6001', db: 820000, cr: 0 },
+    { d: '2026-08-20', vch: '记-2026-08-018', memo: '采购商品', opp: '1405', db: 0, cr: 500000 },
+    { d: '2026-09-08', vch: '记-2026-09-006', memo: '收到货款', opp: '1122', db: 700000, cr: 0 },
+    { d: '2026-10-15', vch: '记-2026-10-012', memo: '支付货款', opp: '2202', db: 0, cr: 402000 }
+  ];
+
+  var CODE_NAME = {};
+  (function walk(nodes) {
+    nodes.forEach(function (n) {
+      CODE_NAME[n.code] = n.name;
+      if (n.children) walk(n.children);
+    });
+  })(ACCOUNTS);
+
+  var SELECTED = '1002.01';
+  var EXPANDED = { '1002': true };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function money(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  var tEl = $('toast'), tTx = $('toast-text'), tTimer;
+  function toast(m) { tTx.textContent = m; tEl.classList.add('show'); clearTimeout(tTimer); tTimer = setTimeout(function () { tEl.classList.remove('show'); }, 2600); }
+
+  /* ---------- 科目树 ---------- */
+  function leafRow(n, depth, selected) {
+    var indent = 8 + depth * 14;
+    return '<button type="button" class="tnode-row leaf' + (selected ? ' selected' : '') + '" data-code="' + esc(n.code) + '" style="padding-left:' + indent + 'px" title="' + esc(n.code) + ' ' + esc(n.name) + '">' +
+      '<span class="tnode-chev"></span><span class="tnode-code">' + esc(n.code) + '</span><span class="tnode-name">' + esc(n.name) + '</span></button>';
+  }
+  function parentRow(n, depth, expanded) {
+    var indent = 8 + depth * 14;
+    return '<div class="tnode-row" role="button" tabindex="0" data-toggle="' + esc(n.code) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '" style="padding-left:' + indent + 'px">' +
+      '<span class="tnode-chev' + (expanded ? '' : ' collapsed') + '"><svg><use href="#i-chev"/></svg></span>' +
+      '<span class="tnode-code">' + esc(n.code) + '</span><span class="tnode-name">' + esc(n.name) + '</span></div>';
+  }
+  function renderNodes(nodes, depth) {
+    var out = '';
+    nodes.forEach(function (n) {
+      var isLeaf = !(n.children && n.children.length);
+      if (isLeaf) { out += leafRow(n, depth, SELECTED === n.code); }
+      else {
+        var exp = !!EXPANDED[n.code];
+        out += parentRow(n, depth, exp);
+        if (exp && n.children) out += renderNodes(n.children, depth + 1);
+      }
+    });
+    return out;
+  }
+  function matchQ(n, q) { return n.code.toLowerCase().indexOf(q) > -1 || n.name.toLowerCase().indexOf(q) > -1; }
+  function renderFiltered(nodes, q, depth) {
+    var out = '';
+    nodes.forEach(function (n) {
+      var isLeaf = !(n.children && n.children.length);
+      var self = matchQ(n, q);
+      var kids = n.children ? renderFiltered(n.children, q, depth + 1) : '';
+      if (self || kids) {
+        if (isLeaf) out += leafRow(n, depth, SELECTED === n.code);
+        else out += parentRow(n, depth, true) + kids;
+      }
+    });
+    return out;
+  }
+  function renderTree() {
+    var q = $('tree-q').value.trim().toLowerCase();
+    var html = q ? (renderFiltered(ACCOUNTS, q, 0) || '<div class="tnode-empty">无匹配科目</div>')
+                 : renderNodes(ACCOUNTS, 0);
+    $('tree-list').innerHTML = html;
+  }
+
+  $('tree-list').addEventListener('click', function (e) {
+    var leaf = e.target.closest('.tnode-row.leaf');
+    if (leaf) { selectAccount(leaf.getAttribute('data-code')); return; }
+    var tog = e.target.closest('[data-toggle]');
+    if (tog) {
+      var code = tog.getAttribute('data-toggle');
+      EXPANDED[code] = !EXPANDED[code];
+      renderTree();
+    }
+  });
+  $('tree-list').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var leaf = e.target.closest('.tnode-row.leaf');
+    if (leaf) { e.preventDefault(); selectAccount(leaf.getAttribute('data-code')); return; }
+    var tog = e.target.closest('[data-toggle]');
+    if (tog) {
+      e.preventDefault();
+      var code = tog.getAttribute('data-toggle');
+      EXPANDED[code] = !EXPANDED[code];
+      renderTree();
+    }
+  });
+  $('tree-q').addEventListener('input', renderTree);
+
+  /* ---------- 明细账渲染 ---------- */
+  function obText(ob) {
+    if (ob > 0) return '借 ' + money(ob);
+    if (ob < 0) return '贷 ' + money(-ob);
+    return '平 0.00';
+  }
+  function mcell(v) {
+    if (v > 0) return '<td class="money">' + money(v) + '</td>';
+    return '<td class="money dash">—</td>';
+  }
+  function bcell(v) {
+    return '<td class="money' + (v < 0 ? ' neg' : '') + '">' + money(v) + '</td>';
+  }
+  function oppText(opp) {
+    return '<span class="opp"><span class="code">' + esc(opp) + '</span>' + esc(CODE_NAME[opp] || '') + '</span>';
+  }
+
+  function ledgerRows() {
+    var bal = 1600000, dbSum = 0, crSum = 0;
+    var out = [], curMonth = '', monthDb = 0, monthCr = 0;
+
+    function flushMonth() {
+      if (curMonth && (monthDb || monthCr)) {
+        out.push('<tr class="month-total">' +
+          '<td></td><td></td><td class="sum-label">本月合计</td><td></td>' +
+          mcell(monthDb) + mcell(monthCr) + '<td></td><td></td><td></td></tr>');
+      }
+    }
+
+    DATA.forEach(function (r) {
+      var m = r.d.slice(0, 7);
+      if (m !== curMonth) { flushMonth(); curMonth = m; monthDb = 0; monthCr = 0; }
+      bal += r.db - r.cr;
+      dbSum += r.db; crSum += r.cr; monthDb += r.db; monthCr += r.cr;
+      var dir = r.db ? '借' : '贷';
+      out.push('<tr data-vch="' + esc(r.vch) + '">' +
+        '<td class="mono-sm">' + r.d + '</td>' +
+        '<td class="mono-sm">' + esc(r.vch) + '</td>' +
+        '<td title="' + esc(r.memo) + '">' + esc(r.memo) + '</td>' +
+        '<td>' + oppText(r.opp) + '</td>' +
+        mcell(r.db) + mcell(r.cr) +
+        '<td class="dir">' + dir + '</td>' +
+        bcell(bal) +
+        '<td><button type="button" class="ops-link" data-open="' + esc(r.vch) + '">查看凭证</button></td></tr>');
+    });
+    flushMonth();
+    out.push('<tr class="year-total">' +
+      '<td></td><td></td><td class="sum-label">本年累计</td><td></td>' +
+      mcell(dbSum) + mcell(crSum) + '<td class="dir">借</td>' + bcell(bal) + '<td></td></tr>');
+    return out.join('');
+  }
+
+  function selectAccount(code) {
+    SELECTED = code;
+    var node = null;
+    (function find(nodes) {
+      for (var i = 0; i < nodes.length && !node; i++) {
+        if (nodes[i].code === code) { node = nodes[i]; return; }
+        if (nodes[i].children) find(nodes[i].children);
+      }
+    })(ACCOUNTS);
+
+    $('lh-account').textContent = node ? node.code + ' ' + node.name : code;
+    $('lh-ob').textContent = node ? obText(node.ob) : '—';
+
+    var hasData = code === '1002.01';
+    $('led-table').style.display = hasData ? '' : 'none';
+    $('table-empty').classList.toggle('show', !hasData);
+    if (hasData) {
+      $('rows').innerHTML = ledgerRows();
+    } else {
+      $('rows').innerHTML = '';
+    }
+    renderTree();
+  }
+
+  /* ---------- 凭证抽屉 ---------- */
+  var scrim = $('scrim'), drawer = $('drawer'), cur = null;
+  function attOf(r) {
+    if (r.memo === '支付工资') return 3;
+    if (['缴纳税费', '报销差旅费', '采购商品', '购买办公用品'].indexOf(r.memo) > -1) return 2;
+    return 1;
+  }
+  function openDrawer(vch) {
+    var row = DATA.filter(function (r) { return r.vch === vch; })[0];
+    if (!row) return;
+    cur = row;
+    var amt = row.db || row.cr;
+    var accName = CODE_NAME[SELECTED] ? SELECTED + ' ' + CODE_NAME[SELECTED] : SELECTED;
+    var oppAcc = row.opp + ' ' + (CODE_NAME[row.opp] || '');
+    var l1, l2;
+    if (row.db) {
+      l1 = { acc: accName, memo: row.memo, db: amt, cr: 0 };
+      l2 = { acc: oppAcc, memo: row.memo, db: 0, cr: amt };
+    } else {
+      l1 = { acc: accName, memo: row.memo, db: 0, cr: amt };
+      l2 = { acc: oppAcc, memo: row.memo, db: amt, cr: 0 };
+    }
+    function vRow(e) {
+      return '<div class="vch-row"><span class="acc">' + esc(e.acc) + '</span><span class="memo">' + esc(e.memo) + '</span>' +
+        '<span class="num' + (e.db ? '' : ' dash') + '">' + (e.db ? money(e.db) : '—') + '</span>' +
+        '<span class="num' + (e.cr ? '' : ' dash') + '">' + (e.cr ? money(e.cr) : '—') + '</span></div>';
+    }
+    $('d-vch').textContent = row.vch;
+    $('d-body').innerHTML =
+      '<div class="d-sec"><div class="d-title">凭证信息</div><dl class="kv kv2">' +
+        '<dt>凭证字号</dt><dd class="mono">' + esc(row.vch) + '</dd>' +
+        '<dt>记账日期</dt><dd class="mono">' + row.d + '</dd>' +
+        '<dt>摘要</dt><dd>' + esc(row.memo) + '</dd>' +
+        '<dt>审核状态</dt><dd><span class="tag tag-plain tag-success">已审核</span></dd>' +
+        '<dt>附件</dt><dd>' + attOf(row) + ' 张</dd>' +
+        '<dt>制单人</dt><dd>王*</dd>' +
+        '<dt>审核人</dt><dd>李*</dd></dl></div>' +
+      '<div class="d-sec"><div class="d-title">借贷分录</div><div class="vch-table">' +
+        '<div class="vch-head"><span>科目</span><span>摘要</span><span style="text-align:right">借方</span><span style="text-align:right">贷方</span></div>' +
+        vRow(l1) + vRow(l2) +
+        '<div class="vch-total"><span>合计</span><span></span><span class="num">' + money(amt) + '</span><span class="num">' + money(amt) + '</span></div>' +
+        '</div></div>';
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('open');
+    $('d-close').focus();
+  }
+  function closeDrawer() {
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    scrim.classList.remove('open');
+  }
+
+  $('rows').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-open]');
+    if (btn) openDrawer(btn.getAttribute('data-open'));
+  });
+  $('d-close').addEventListener('click', closeDrawer);
+  $('d-close2').addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeDrawer();
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'SELECT') { e.preventDefault(); $('tree-q').focus(); }
+  });
+
+  /* ---------- 顶部操作 ---------- */
+  $('theme-btn').addEventListener('click', function () {
+    var dark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', dark);
+    $('theme-label').textContent = dark ? '浅色' : '深色';
+    try { localStorage.setItem('ff-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+  $('refresh-btn').addEventListener('click', function () { selectAccount(SELECTED); toast('明细账已刷新'); });
+  $('export-btn').addEventListener('click', function () {
+    toast('已导出明细账 ' + SELECTED + ' · 2026-01-01 至 2026-10-31.xlsx');
+  });
+
+  var stored = null;
+  try { stored = localStorage.getItem('ff-theme'); } catch (e) {}
+  if (stored === 'dark') { document.documentElement.classList.add('dark'); $('theme-label').textContent = '浅色'; }
+
+  /* 支持 account-balance.html 的「查看明细账」深链 ?code=… */
+  var deepCode = null;
+  try {
+    var m = location.search.match(/[?&]code=([^&]+)/);
+    if (m) deepCode = decodeURIComponent(m[1]);
+  } catch (e) {}
+  if (deepCode) {
+    (function (nodes) {
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        if (n.code === deepCode) { SELECTED = n.code; return true; }
+        if (n.children && arguments.callee(n.children)) {
+          EXPANDED[n.code] = true;
+          return true;
+        }
+      }
+      return false;
+    })(ACCOUNTS);
+  }
+
+  renderTree();
+  selectAccount(SELECTED);
+})();
+</script>
+<script src="grid-stats.js" defer></script>
+</body>
+</html>

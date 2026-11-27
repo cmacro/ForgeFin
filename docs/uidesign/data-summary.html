@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据汇总 · ForgeFin</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+.ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.nav-item.sub { padding: 5px 16px 5px 32px; font-size: 12.5px; }
+.nav-item.sub svg { width: 13px; height: 13px; }
+.nav-group-title { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 16px 3px; font-size: 11px; letter-spacing: .04em; color: var(--color-sidebar-muted); }
+.nav-group-title .chev { width: 11px; height: 11px; }
+.nav-count { margin-left: auto; font-size: 10.5px; color: var(--color-sidebar-muted); }
+.nav-split { height: 1px; margin: 6px 12px; background: var(--color-sidebar-hover); }
+.btn .ico { width: 14px; height: 14px; }
+.theme-toggle .i-sun { display: none; }
+html.dark .theme-toggle .i-sun { display: block; }
+html.dark .theme-toggle .i-moon { display: none; }
+
+/* 顶部提示条 */
+.derive-banner { align-items: center; }
+.derive-banner > .ico { width: 16px; height: 16px; color: var(--color-info); }
+
+/* 工具栏 */
+.toolbar { gap: 8px; }
+.search { position: relative; display: flex; align-items: center; }
+.search .ico { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--color-tertiary); pointer-events: none; }
+.search .input { width: 196px; min-width: 0; padding-left: 28px; }
+.date-range { display: flex; align-items: center; gap: 6px; }
+.date-range .input { width: 130px; min-width: 0; font-family: var(--mono); font-size: 12.5px; padding: 0 8px; }
+.date-sep { font-size: 12px; color: var(--color-tertiary); }
+.toolbar .select { min-width: 122px; max-width: 150px; }
+.toolbar-spacer { margin-left: auto; }
+
+/* KPI 五张 */
+.kpi-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kpi-value.text-brand { color: var(--color-brand); }
+
+/* 主表 */
+.sum-table { table-layout: fixed; min-width: 1400px; }
+.sum-table thead th { padding: 7px 10px; }
+.sum-table tbody td { height: 30px; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-table tbody tr { cursor: pointer; }
+.sum-table .mono-sm { font-family: var(--mono); font-size: 11.5px; color: var(--color-secondary); }
+.sum-table td.money { text-align: right; font-family: var(--mono); font-size: 12.5px; }
+.sum-table td.rate { text-align: right; font-family: var(--mono); font-size: 12px; color: var(--color-secondary); }
+.sum-table tfoot td {
+  position: sticky; bottom: 0; z-index: 1;
+  height: 32px; padding: 0 10px;
+  background: var(--color-surface-alt);
+  border-top: 1px solid var(--color-border);
+  font-weight: 600; font-size: 12.5px; color: var(--color-primary);
+  white-space: nowrap;
+}
+.sum-table tfoot td.money { text-align: right; font-family: var(--mono); }
+
+/* 支付方式 */
+.pm { display: inline-flex; align-items: center; gap: 5px; }
+.pm .ico { width: 13px; height: 13px; color: var(--color-secondary); }
+
+/* 来源链接 */
+.src-link { font-family: var(--mono); font-size: 12px; color: var(--color-brand-active); text-decoration: none; cursor: pointer; }
+.src-link:hover { text-decoration: underline; }
+html.dark .src-link { color: var(--color-brand-hover); }
+
+.ops-link { border: 0; background: none; padding: 0; font-size: 12.5px; color: var(--color-brand-active); cursor: pointer; }
+.ops-link:hover { text-decoration: underline; }
+html.dark .ops-link { color: var(--color-brand-hover); }
+.pg { height: 26px; min-width: 26px; padding: 0 7px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); font-size: 12px; color: var(--color-secondary); }
+.pg[disabled] { color: var(--color-disabled); background: var(--color-surface-alt); cursor: not-allowed; }
+
+/* 加载遮罩 */
+.table-wrap { position: relative; }
+.loading-mask {
+  position: absolute; inset: 0; z-index: 5;
+  display: none; align-items: center; justify-content: center; gap: 8px;
+  background: var(--color-surface); font-size: 13px; color: var(--color-secondary);
+}
+.loading-mask.show { display: flex; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--color-brand-soft); border-top-color: var(--color-brand); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 抽屉 */
+.drawer { width: 480px; }
+.drawer-head .mono { margin-left: auto; font-size: 11.5px; color: var(--color-tertiary); }
+.drawer-body { gap: 14px; }
+.d-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--color-secondary); }
+.d-title::before { content: ""; width: 2px; height: 11px; border-radius: 1px; background: var(--color-brand); }
+.d-sec { display: flex; flex-direction: column; gap: 8px; }
+.kv2 { grid-template-columns: 82px 1fr; font-size: 12.5px; gap: 7px 10px; }
+.kv2 dd { margin: 0; }
+.kv2 dd.mono { font-size: 12px; }
+.d-hint { margin: 0; font-size: 12px; color: var(--color-tertiary); line-height: 1.55; }
+
+/* 二次确认弹窗（生成凭证，非破坏性 → 品牌色） */
+.modal-sm { display: none; width: 460px; max-height: none; }
+.modal-sm.open { display: flex; }
+.modal-brand .m-head .ico { color: var(--color-brand); }
+.m-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 0; font-size: 14px; font-weight: 600; }
+.m-body { padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.m-impact { display: grid; grid-template-columns: 82px 1fr; gap: 7px 10px; padding: 10px 12px; font-size: 12.5px; background: var(--color-brand-soft); border-left: 3px solid var(--color-brand); border-radius: var(--radius-sm); }
+.m-impact dt { color: var(--color-secondary); }
+.m-impact dd { margin: 0; color: var(--color-primary); }
+.m-impact dd.mono { font-family: var(--mono); font-size: 12px; }
+.m-note { margin: 0; font-size: 12px; color: var(--color-tertiary); line-height: 1.55; }
+.m-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 14px; }
+
+.toast { position: fixed; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--color-primary); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--transition-fast), transform var(--transition-fast); z-index: 60; }
+.toast.show { opacity: 1; transform: none; }
+.toast .ico { width: 14px; height: 14px; color: var(--color-brand); }
+html.dark .toast .ico { color: var(--color-brand-hover); }
+.empty-row { height: 96px; text-align: center; color: var(--color-tertiary); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.5l5.5 4.7V13a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5z"/><path d="M6.3 13.5V9.4h3.4v4.1"/></symbol>
+<symbol id="i-ledger" viewBox="0 0 16 16"><path d="M3.2 2.6h8.3a1.3 1.3 0 0 1 1.3 1.3v9.5H4.5a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M3.2 11.3a1.3 1.3 0 0 1 1.3-1.3h8.3"/></symbol>
+<symbol id="i-report" viewBox="0 0 16 16"><path d="M2.5 13.5h11"/><path d="M4.7 11V7.4M8 11V4.4M11.3 11V8.8"/></symbol>
+<symbol id="i-receive" viewBox="0 0 16 16"><path d="M8 2.8v6.6M5.4 6.8 8 9.4l2.6-2.6"/><path d="M2.8 11.6v1.6h10.4v-1.6"/></symbol>
+<symbol id="i-pay" viewBox="0 0 16 16"><path d="M8 13.2V6.6M5.4 9.2 8 6.6l2.6 2.6"/><path d="M2.8 4.4V2.8h10.4v1.6"/></symbol>
+<symbol id="i-asset" viewBox="0 0 16 16"><path d="M2.6 5.4 8 2.6l5.4 2.8v5.2L8 13.4l-5.4-2.8z"/><path d="M2.6 5.4 8 8.2l5.4-2.8M8 8.2v5.2"/></symbol>
+<symbol id="i-cashier" viewBox="0 0 16 16"><path d="M2.6 5.4h10.8v7.2H2.6z"/><path d="M2.6 5.4 11 2.8v2.6"/><path d="M10.6 9h2.8"/></symbol>
+<symbol id="i-budget" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6V8h5.4"/></symbol>
+<symbol id="i-tax" viewBox="0 0 16 16"><path d="M12 4 4 12"/><circle cx="4.8" cy="4.8" r="1.5"/><circle cx="11.2" cy="11.2" r="1.5"/></symbol>
+<symbol id="i-import" viewBox="0 0 16 16"><path d="M8 10.4V2.8M5.4 5.4 8 2.8l2.6 2.6"/><path d="M2.8 10.2v3h10.4v-3"/></symbol>
+<symbol id="i-recon" viewBox="0 0 16 16"><path d="M2.8 6h9.4L9.8 3.6"/><path d="M13.2 10H3.8l2.4 2.4"/></symbol>
+<symbol id="i-audit" viewBox="0 0 16 16"><path d="M2.8 3.4h7.4M2.8 7h5.4M2.8 10.6h3.6"/><path d="M9.6 11.2l1.7 1.7 2.9-3.3"/></symbol>
+<symbol id="i-bank" viewBox="0 0 16 16"><path d="M2.6 6.4 8 3l5.4 3.4"/><path d="M4.2 6.9v5M8 6.9v5M11.8 6.9v5M2.6 13.2h10.8"/></symbol>
+<symbol id="i-order" viewBox="0 0 16 16"><path d="M4 2.8h8v10.4l-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M6 6.2h4M6 9h4"/></symbol>
+<symbol id="i-store" viewBox="0 0 16 16"><path d="M3 6.6h10V13H3z"/><path d="M2.8 6.6 3.9 3h8.2l1.1 3.6M6.4 9.6h3.2"/></symbol>
+<symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.8 3.4h10.4v7.2H7.6L4.2 13.2v-2.6H2.8z"/></symbol>
+<symbol id="i-sum" viewBox="0 0 16 16"><rect x="2.6" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="9" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="2.6" y="9" width="4.4" height="4.4" rx=".8"/><rect x="9" y="9" width="4.4" height="4.4" rx=".8"/></symbol>
+<symbol id="i-book" viewBox="0 0 16 16"><rect x="2.6" y="3" width="10.8" height="4" rx="1"/><rect x="2.6" y="9" width="10.8" height="4" rx="1"/></symbol>
+<symbol id="i-set" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.6v1.8M8 11.6v1.8M2.6 8h1.8M11.6 8h1.8M4.2 4.2l1.3 1.3M10.5 10.5l1.3 1.3M11.8 4.2l-1.3 1.3M5.5 10.5l-1.3 1.3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.6 6.4 8 9.8l3.4-3.4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 16 16"><path d="M12.8 8a4.8 4.8 0 1 1-1.4-3.4"/><path d="M13 2.6v3.2h-3.2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 2.8v10.4M2.8 8h10.4"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9.4 4.4 13 8l-3.6 3.6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.8 13.6 13H2.4z"/><path d="M8 6.6v3.2M8 11.6v.01"/></symbol>
+<symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 7.4v3.2M8 5.2v.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.2 8.4 6.4 11.6 12.8 4.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.2" cy="7.2" r="4.4"/><path d="M10.6 10.6 13.6 13.6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.8 4.2h10.4L9.2 8.8v4.4l-2.4-1.4V8.8z"/></symbol>
+<symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.8v7M5.4 7.2 8 9.8l2.6-2.6"/><path d="M2.8 12.4h10.4"/></symbol>
+<symbol id="i-close" viewBox="0 0 16 16"><path d="M4.4 4.4 11.6 11.6M11.6 4.4 4.4 11.6"/></symbol>
+<symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></symbol>
+<symbol id="i-moon" viewBox="0 0 16 16"><path d="M12.6 9.6A5.2 5.2 0 0 1 6.4 3.4 5.4 5.4 0 1 0 12.6 9.6z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-check-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V9"/><path d="M19 21V3"/></symbol>
+<symbol id="i-wx" viewBox="0 0 16 16"><path d="M8 3.1c2.7 0 4.9 1.7 4.9 3.9S10.7 10.9 8 10.9c-.6 0-1.1-.1-1.6-.2l-1.8 1.1.5-1.5C4 9.5 3.1 8.3 3.1 7c0-2.2 2.2-3.9 4.9-3.9z"/><path d="M6.2 7h.01M9.8 7h.01"/></symbol>
+<symbol id="i-coin" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 5v6M5.9 6.2h4.2M5.9 9.8h4.2"/></symbol>
+<symbol id="i-card" viewBox="0 0 16 16"><rect x="2" y="3.8" width="12" height="8.4" rx="1.3"/><path d="M2 6.4h12"/><path d="M4 9.4h4"/></symbol>
+<symbol id="i-credit" viewBox="0 0 16 16"><rect x="2" y="3.8" width="12" height="8.4" rx="1.3"/><path d="M2 6.4h12"/><rect x="3" y="7" width="3" height="2" rx=".5"/><path d="M10.5 9.4h2.5"/></symbol>
+<symbol id="i-cash" viewBox="0 0 16 16"><rect x="2.2" y="4.6" width="11.6" height="6.8" rx="1.2"/><circle cx="8" cy="8" r="1.8"/><path d="M4.6 6.4h.01M4.6 9.6h.01M11.4 6.4h.01M11.4 9.6h.01"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sidebar" data-od-id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div class="brand-name">ForgeFin</div>
+      <span class="brand-sub">示例账套</span>
+    </div>
+    <nav class="nav scrollbar-thin" aria-label="主导航">
+      <a class="nav-item" href="index.html"><svg><use href="#i-home"/></svg>首页</a>
+      <div class="nav-group-title" data-nav-group="ledger"><svg class="chev"><use href="#i-chev"/></svg>总账<span class="nav-count">10</span></div>
+      <a class="nav-item sub" href="voucher-management.html"><svg><use href="#i-file"/></svg>凭证管理</a>
+      <a class="nav-item sub" href="voucher-entry.html"><svg><use href="#i-file-plus"/></svg>凭证录入</a>
+      <a class="nav-item sub" href="voucher-audit.html"><svg><use href="#i-check-square"/></svg>凭证审核</a>
+      <a class="nav-item sub" href="voucher-query.html"><svg><use href="#i-search"/></svg>凭证查询</a>
+      <a class="nav-item sub" href="chart-of-accounts.html"><svg><use href="#i-scale"/></svg>会计科目</a>
+      <a class="nav-item sub" href="contacts.html"><svg><use href="#i-users"/></svg>客户/供应商</a>
+      <a class="nav-item sub" href="account-balance.html"><svg><use href="#i-scale"/></svg>科目余额</a>
+      <a class="nav-item sub" href="detailed-ledger.html"><svg><use href="#i-list"/></svg>明细账</a>
+      <a class="nav-item sub" href="general-ledger.html"><svg><use href="#i-book-open"/></svg>总账</a>
+      <a class="nav-item sub" href="trial-balance.html"><svg><use href="#i-bar-chart"/></svg>试算平衡表</a>
+      <a class="nav-item" href="report-center.html"><svg><use href="#i-report"/></svg>报表中心</a>
+      <a class="nav-item" href="accounts-receivable.html"><svg><use href="#i-receive"/></svg>应收管理</a>
+      <a class="nav-item" href="accounts-payable.html"><svg><use href="#i-pay"/></svg>应付管理</a>
+      <a class="nav-item" href="fixed-assets.html"><svg><use href="#i-asset"/></svg>固定资产</a>
+      <a class="nav-item" href="cashier.html"><svg><use href="#i-cashier"/></svg>出纳管理</a>
+      <a class="nav-item" href="budget.html"><svg><use href="#i-budget"/></svg>预算管理</a>
+      <a class="nav-item" href="tax.html"><svg><use href="#i-tax"/></svg>税务管理</a>
+      <div class="nav-group-title" data-nav-group="raw"><svg class="chev"><use href="#i-chev"/></svg>原始凭证<span class="nav-count">8</span></div>
+      <a class="nav-item sub" href="import-center.html"><svg><use href="#i-import"/></svg>导入中心</a>
+      <a class="nav-item sub" href="reconciliation.html"><svg><use href="#i-recon"/></svg>对账中心<span class="nav-badge">6</span></a>
+      <a class="nav-item sub" href="audit-log.html"><svg><use href="#i-audit"/></svg>审计日志</a>
+      <a class="nav-item sub" href="bank-flow.html"><svg><use href="#i-bank"/></svg>银行流水</a>
+      <a class="nav-item sub" href="order-flow.html"><svg><use href="#i-order"/></svg>订单流水</a>
+      <a class="nav-item sub" href="store-collection.html"><svg><use href="#i-store"/></svg>店面收款</a>
+      <a class="nav-item sub" href="chat-records.html"><svg><use href="#i-chat"/></svg>聊天记录</a>
+      <a class="nav-item sub active" href="data-summary.html" aria-current="page"><svg><use href="#i-sum"/></svg>数据汇总</a>
+      <div class="nav-split"></div>
+      <a class="nav-item" href="company-management.html"><svg><use href="#i-book"/></svg>账套管理</a>
+      <a class="nav-item" href="settings.html"><svg><use href="#i-set"/></svg>系统设置</a>
+    </nav>
+    <div class="nav-foot"><span class="dot"></span>账套正常 · 2026 年度</div>
+  </aside>
+
+  <div class="main">
+    <header class="header" data-od-id="header">
+      <div class="crumb">
+        <span class="crumb-group">原始凭证</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current">数据汇总</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn theme-toggle" id="theme-btn" data-od-id="theme-toggle" aria-label="切换浅色或深色主题">
+          <svg class="ico i-sun"><use href="#i-sun"/></svg>
+          <svg class="ico i-moon"><use href="#i-moon"/></svg>
+          <span id="theme-label">深色</span>
+        </button>
+        <button class="btn btn-icon" id="refresh-btn" title="刷新" aria-label="刷新"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="banner derive-banner" data-od-id="derive-banner">
+        <svg class="ico"><use href="#i-info"/></svg>
+        <span>数据汇总由原始凭证自动派生，无需导入；手工新增的记录会标记为「手工」来源。</span>
+      </div>
+
+      <div class="toolbar" data-od-id="toolbar">
+        <div class="search">
+          <svg class="ico"><use href="#i-search"/></svg>
+          <input class="input" id="q" type="search" placeholder="收据编号 / 项目 / 事由 / 来源单号" aria-label="关键字搜索">
+        </div>
+        <div class="date-range">
+          <input class="input" id="d-from" type="date" value="2026-10-01" aria-label="日期起">
+          <span class="date-sep">至</span>
+          <input class="input" id="d-to" type="date" value="2026-10-31" aria-label="日期止">
+        </div>
+        <select class="select" id="f-method" aria-label="支付方式">
+          <option value="">全部</option>
+          <option value="wechat">微信</option>
+          <option value="alipay">支付宝</option>
+          <option value="debit">借记卡</option>
+          <option value="credit">信用卡</option>
+          <option value="cash">现金</option>
+        </select>
+        <select class="select" id="f-cat" aria-label="分类">
+          <option value="">全部分类</option>
+          <option value="main_income">主营业务收入</option>
+          <option value="other_income">其他收入</option>
+          <option value="purchase">采购支出</option>
+          <option value="expense">费用支出</option>
+        </select>
+        <select class="select" id="f-src" aria-label="来源">
+          <option value="">全部</option>
+          <option value="bank">银行流水</option>
+          <option value="order">订单流水</option>
+          <option value="store">店面收款</option>
+          <option value="manual">手工</option>
+        </select>
+        <div class="toolbar-spacer"></div>
+        <button class="btn" id="export-btn" data-od-id="export-excel"><svg class="ico"><use href="#i-download"/></svg>导出 Excel</button>
+        <button class="btn" id="voucher-btn" data-od-id="generate-vouchers"><svg class="ico"><use href="#i-file-plus"/></svg>生成凭证</button>
+        <button class="btn btn-primary" id="add-btn" data-od-id="add-summary"><svg class="ico"><use href="#i-plus"/></svg><span>新增汇总</span></button>
+      </div>
+
+      <div class="kpi-strip" data-od-id="kpi-strip">
+        <div class="kpi"><div class="kpi-label">收入合计</div><div class="kpi-value text-money text-success" id="k-in">0.00</div><div class="kpi-sub">本期收款入账</div></div>
+        <div class="kpi"><div class="kpi-label">支出合计</div><div class="kpi-value text-money" id="k-out">0.00</div><div class="kpi-sub">采购与费用</div></div>
+        <div class="kpi"><div class="kpi-label">手续费合计</div><div class="kpi-value text-money" id="k-fee">0.00</div><div class="kpi-sub">支付通道费率</div></div>
+        <div class="kpi"><div class="kpi-label">实际收入</div><div class="kpi-value text-money text-brand" id="k-net">0.00</div><div class="kpi-sub">支付金额 − 手续费</div></div>
+        <div class="kpi"><div class="kpi-label">记录数</div><div class="kpi-value text-num" id="k-count">0</div><div class="kpi-sub">本期间汇总记录</div></div>
+      </div>
+
+      <div class="table-wrap scrollbar-thin" data-od-id="summary-table">
+        <div class="loading-mask" id="loading" aria-hidden="true"><span class="spinner"></span><span>正在派生汇总…</span></div>
+        <table class="data-table sum-table">
+          <colgroup>
+            <col style="width:96px"><col style="width:110px"><col style="width:104px"><col style="width:118px">
+            <col style="width:104px"><col><col style="width:104px"><col style="width:92px">
+            <col style="width:74px"><col style="width:104px"><col style="width:74px"><col style="width:108px">
+            <col style="width:132px"><col style="width:56px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>日期</th><th>收据编号</th><th>支付方式</th><th>分类</th>
+              <th>项目</th><th>事由</th><th class="num">支付金额</th><th class="num">手续费</th>
+              <th class="num">费率(%)</th><th class="num">实际收入</th><th>收支方向</th><th class="num">余额</th>
+              <th>来源</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="6">合计（本期间）</td>
+              <td class="money" id="t-amt">0.00</td>
+              <td class="money" id="t-fee">0.00</td>
+              <td class="money">—</td>
+              <td class="money text-brand" id="t-net">0.00</td>
+              <td colspan="4"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="status-bar" data-od-id="page-footer">
+        <div class="footer-stats"><span class="footer-hint">选中单元格或拖拽框选区域，页脚显示合计 / 平均 / 数量 / 最大 / 最小</span></div>
+        <div class="footer-right">
+          <span class="footer-hint">期初余额 168,230.00</span>
+          <span class="footer-total" id="hit-count">共 20 行</span>
+          <div class="pager"><span>一次性完整展示 · 不分页</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" aria-hidden="true" data-od-id="detail-drawer">
+  <div class="drawer-head">
+    <h2 id="d-title">汇总详情</h2>
+    <span class="mono" id="d-no"></span>
+    <button class="btn btn-icon btn-ghost" id="d-close" aria-label="关闭详情"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body scrollbar-thin" id="d-body"></div>
+  <div class="drawer-foot">
+    <button class="btn" id="d-close2">关闭</button>
+  </div>
+</aside>
+
+<div class="modal modal-sm modal-brand" id="voucher-modal" role="dialog" aria-modal="true" aria-labelledby="m-title" aria-hidden="true" data-od-id="voucher-modal">
+  <div class="m-head"><svg class="ico"><use href="#i-file-plus"/></svg><span id="m-title">生成凭证</span></div>
+  <div class="m-body">
+    <dl class="m-impact">
+      <dt>期间</dt><dd id="m-period">—</dd>
+      <dt>待生成记录</dt><dd id="m-count">—</dd>
+      <dt>收入合计</dt><dd class="mono" id="m-in">—</dd>
+      <dt>支出合计</dt><dd class="mono" id="m-out">—</dd>
+      <dt>将生成凭证</dt><dd id="m-vch">—</dd>
+    </dl>
+    <p class="m-note">生成后凭证状态为「草稿」，可在「凭证管理」中审核过账；操作将写入审计日志（操作人 张* · 2026-10-31 17:42）。原始流水与汇总金额不做任何修改。</p>
+  </div>
+  <div class="m-foot">
+    <button class="btn" id="m-cancel">取消</button>
+    <button class="btn btn-primary" id="m-ok">确认生成</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="ico"><use href="#i-check"/></svg><span id="toast-text"></span></div>
+
+<script>
+(function () {
+  var DATA = [
+    {d:'2026-10-01',no:'20261001-01',m:'wechat',cat:'main_income',proj:'线上商城',memo:'商品销售收款',amt:1280,rate:0.38,srcType:'order',srcNo:'DD20261001008',batch:'BT-20261001-03',vch:{no:'记-2026-10-0001',st:'audited'}},
+    {d:'2026-10-01',no:'20261001-02',m:'cash',cat:'main_income',proj:'门店零售',memo:'线下门店收款',amt:3560,rate:0,srcType:'store',srcNo:'SK20261001002',batch:'BT-20261001-05',vch:{no:'记-2026-10-0002',st:'audited'}},
+    {d:'2026-10-02',no:'20261002-01',m:'debit',cat:'purchase',proj:'原材料采购',memo:'采购原材料',amt:-12500,rate:0,srcType:'bank',srcNo:'BZ20261002011',batch:'BT-20261002-01',vch:{no:'记-2026-10-0003',st:'audited'}},
+    {d:'2026-10-03',no:'20261003-01',m:'alipay',cat:'main_income',proj:'线上商城',memo:'商品销售收款',amt:2599,rate:0.38,srcType:'order',srcNo:'DD20261003012',batch:'BT-20261003-02',vch:null},
+    {d:'2026-10-05',no:'20261005-01',m:'wechat',cat:'other_income',proj:'技术服务',memo:'技术服务费',amt:8800,rate:0.6,srcType:'order',srcNo:'DD20261005003',batch:'BT-20261005-01',vch:null},
+    {d:'2026-10-06',no:'20261006-01',m:'debit',cat:'expense',proj:'物流费用',memo:'物流运输费',amt:-2860,rate:0,srcType:'bank',srcNo:'BZ20261006007',batch:'BT-20261006-01',vch:null},
+    {d:'2026-10-08',no:'20261008-01',m:'credit',cat:'main_income',proj:'批发业务',memo:'批发货款',amt:15600,rate:1.2,srcType:'bank',srcNo:'BZ20261008011',batch:'BT-20261008-01',vch:null},
+    {d:'2026-10-09',no:'20261009-01',m:'wechat',cat:'expense',proj:'办公费用',memo:'办公用品采购',amt:-1680,rate:0,srcType:'manual',srcNo:null,batch:null,vch:null},
+    {d:'2026-10-10',no:'20261010-01',m:'debit',cat:'main_income',proj:'门店零售',memo:'POS 刷卡收款',amt:4230,rate:0.38,srcType:'bank',srcNo:'BZ20261010005',batch:'BT-20261010-02',vch:null},
+    {d:'2026-10-12',no:'20261012-01',m:'alipay',cat:'main_income',proj:'线上商城',memo:'商品销售收款',amt:1980,rate:0.38,srcType:'order',srcNo:'DD20261012016',batch:'BT-20261012-01',vch:null},
+    {d:'2026-10-14',no:'20261014-01',m:'debit',cat:'purchase',proj:'原材料采购',memo:'采购原材料',amt:-8600,rate:0,srcType:'bank',srcNo:'BZ20261014009',batch:'BT-20261014-01',vch:null},
+    {d:'2026-10-15',no:'20261015-01',m:'wechat',cat:'other_income',proj:'市场推广',memo:'推广返佣收入',amt:3200,rate:0.6,srcType:'manual',srcNo:null,batch:null,vch:null},
+    {d:'2026-10-17',no:'20261017-01',m:'alipay',cat:'expense',proj:'市场推广',memo:'广告投放费用',amt:-4500,rate:0,srcType:'bank',srcNo:'BZ20261017013',batch:'BT-20261017-01',vch:null},
+    {d:'2026-10-18',no:'20261018-01',m:'cash',cat:'main_income',proj:'门店零售',memo:'线下门店收款',amt:1180,rate:0,srcType:'store',srcNo:'SK20261018003',batch:'BT-20261018-02',vch:null},
+    {d:'2026-10-20',no:'20261020-01',m:'credit',cat:'main_income',proj:'批发业务',memo:'批发货款',amt:9800,rate:1.2,srcType:'bank',srcNo:'BZ20261020015',batch:'BT-20261020-01',vch:null},
+    {d:'2026-10-21',no:'20261021-01',m:'debit',cat:'expense',proj:'物流费用',memo:'物流运输费',amt:-1930,rate:0,srcType:'bank',srcNo:'BZ20261021006',batch:'BT-20261021-01',vch:null},
+    {d:'2026-10-22',no:'20261022-01',m:'debit',cat:'main_income',proj:'门店零售',memo:'POS 刷卡收款',amt:5650,rate:0.38,srcType:'bank',srcNo:'BZ20261022008',batch:'BT-20261022-01',vch:null},
+    {d:'2026-10-25',no:'20261025-01',m:'alipay',cat:'main_income',proj:'线上商城',memo:'商品销售收款',amt:2400,rate:0.38,srcType:'order',srcNo:'DD20261025020',batch:'BT-20261025-01',vch:null},
+    {d:'2026-10-26',no:'20261026-01',m:'cash',cat:'purchase',proj:'原材料采购',memo:'零星采购',amt:-720,rate:0,srcType:'manual',srcNo:null,batch:null,vch:null},
+    {d:'2026-10-31',no:'20261031-07',m:'wechat',cat:'main_income',proj:'线上商城',memo:'商品销售收款',amt:1560,rate:0.6,srcType:'order',srcNo:'DD20261031025',batch:'BT-20261031-01',vch:null}
+  ];
+  var METHOD = {wechat:'微信',alipay:'支付宝',debit:'借记卡',credit:'信用卡',cash:'现金'};
+  var MICO = {wechat:'i-wx',alipay:'i-coin',debit:'i-card',credit:'i-credit',cash:'i-cash'};
+  var CAT = {main_income:'主营业务收入',other_income:'其他收入',purchase:'采购支出',expense:'费用支出'};
+  var SRC = {bank:'银行流水',order:'订单流水',store:'店面收款',manual:'手工'};
+  var VST = {draft:'草稿',audited:'已审核'};
+  var VTAG = {draft:'tag-draft',audited:'tag-approved'};
+  var OPEN = 168230.00;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function round2(n) { return Math.round(n * 100) / 100; }
+  function money(n) { return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+
+  // 预计算勾稽字段 + 运行余额（按日期升序递推）
+  DATA.forEach(function (r) {
+    r.fee = round2(Math.abs(r.amt) * r.rate / 100);
+    r.net = round2(r.amt - r.fee);
+    r.dir = r.amt > 0 ? 'in' : 'out';
+  });
+  function asc(a, b) { return a.d === b.d ? (a.no < b.no ? -1 : 1) : (a.d < b.d ? -1 : 1); }
+  DATA.sort(asc);
+  var bal = OPEN;
+  DATA.forEach(function (r) { bal = round2(bal + r.net); r.bal = bal; });
+
+  var tEl = $('toast'), tTx = $('toast-text'), tTimer;
+  function toast(m) { tTx.textContent = m; tEl.classList.add('show'); clearTimeout(tTimer); tTimer = setTimeout(function () { tEl.classList.remove('show'); }, 2600); }
+
+  function fvals() {
+    return {
+      q: $('q').value.trim().toLowerCase(),
+      from: $('d-from').value, to: $('d-to').value,
+      method: $('f-method').value, cat: $('f-cat').value, src: $('f-src').value
+    };
+  }
+  function pass(r, f) {
+    return (!f.q || (r.no + r.proj + r.memo + (r.srcNo || '') + CAT[r.cat] + METHOD[r.m]).toLowerCase().indexOf(f.q) > -1)
+      && (!f.from || r.d >= f.from) && (!f.to || r.d <= f.to)
+      && (!f.method || r.m === f.method)
+      && (!f.cat || r.cat === f.cat)
+      && (!f.src || r.srcType === f.src);
+  }
+  function rows() {
+    var f = fvals();
+    return DATA.filter(function (r) { return pass(r, f); });
+  }
+
+  function rowHtml(r) {
+    var dirTag = r.dir === 'in'
+      ? '<span class="tag tag-plain tag-success">收入</span>'
+      : '<span class="tag tag-plain tag-draft">支出</span>';
+    var srcHtml = r.srcType === 'manual'
+      ? '<span class="tag tag-plain tag-draft">手工</span>'
+      : '<a class="src-link" href="#" data-src="' + esc(r.srcNo) + '">' + r.srcNo + '</a>';
+    return '<tr tabindex="0" data-no="' + r.no + '">' +
+      '<td class="mono-sm">' + r.d + '</td>' +
+      '<td class="mono-sm">' + r.no + '</td>' +
+      '<td><span class="pm"><svg class="ico"><use href="#' + MICO[r.m] + '"/></svg>' + METHOD[r.m] + '</span></td>' +
+      '<td>' + CAT[r.cat] + '</td>' +
+      '<td>' + esc(r.proj) + '</td>' +
+      '<td class="text-secondary" title="' + esc(r.memo) + '">' + esc(r.memo) + '</td>' +
+      '<td class="money text-money' + (r.dir === 'in' ? ' text-success' : '') + '">' + money(r.amt) + '</td>' +
+      '<td class="money text-money">' + money(r.fee) + '</td>' +
+      '<td class="rate">' + (r.rate === 0 ? '0.00%' : r.rate.toFixed(2) + '%') + '</td>' +
+      '<td class="money text-money' + (r.dir === 'in' ? ' text-success' : '') + '">' + money(r.net) + '</td>' +
+      '<td>' + dirTag + '</td>' +
+      '<td class="money text-money">' + money(r.bal) + '</td>' +
+      '<td>' + srcHtml + '</td>' +
+      '<td><button class="ops-link" type="button">详情</button></td></tr>';
+  }
+
+  function render() {
+    var list = rows();
+    var inS = 0, outS = 0, feeS = 0, netS = 0;
+    list.forEach(function (r) {
+      if (r.dir === 'in') inS += r.amt; else outS += Math.abs(r.amt);
+      feeS += r.fee; netS += r.net;
+    });
+    $('rows').innerHTML = list.map(rowHtml).join('') ||
+      '<tr><td colspan="14" class="empty-row">当前期间无汇总记录 · 调整期间或点击「新增汇总」手工补充。</td></tr>';
+    $('t-amt').textContent = money(inS - outS);
+    $('t-fee').textContent = money(feeS);
+    $('t-net').textContent = money(netS);
+    $('k-in').textContent = money(inS);
+    $('k-out').textContent = money(outS);
+    $('k-fee').textContent = money(feeS);
+    $('k-net').textContent = money(netS);
+    $('k-count').textContent = list.length;
+    $('hit-count').textContent = '共 ' + list.length + ' 行';
+  }
+
+  var scrim = $('scrim'), drawer = $('drawer'), modal = $('voucher-modal'), cur = null;
+
+  function openDrawer(no) {
+    var r = DATA.filter(function (x) { return x.no === no; })[0];
+    if (!r) return;
+    cur = r;
+    $('d-no').textContent = r.no;
+    var dirTag = r.dir === 'in'
+      ? '<span class="tag tag-plain tag-success">收入</span>'
+      : '<span class="tag tag-plain tag-draft">支出</span>';
+    $('d-body').innerHTML =
+      '<div class="d-sec"><div class="d-title">基础字段</div><dl class="kv kv2">' +
+        '<dt>日期</dt><dd class="mono">' + r.d + '</dd>' +
+        '<dt>收据编号</dt><dd class="mono">' + r.no + '</dd>' +
+        '<dt>支付方式</dt><dd><span class="pm"><svg class="ico"><use href="#' + MICO[r.m] + '"/></svg>' + METHOD[r.m] + '</span></dd>' +
+        '<dt>分类</dt><dd>' + CAT[r.cat] + '</dd>' +
+        '<dt>项目</dt><dd>' + esc(r.proj) + '</dd>' +
+        '<dt>事由</dt><dd>' + esc(r.memo) + '</dd>' +
+        '<dt>收支方向</dt><dd>' + dirTag + '</dd>' +
+        '<dt>余额</dt><dd class="mono">' + money(r.bal) + ' 元</dd></dl></div>' +
+      '<div class="d-sec"><div class="d-title">金额勾稽</div><dl class="kv kv2">' +
+        '<dt>支付金额</dt><dd class="mono' + (r.dir === 'in' ? ' text-success' : '') + '">' + money(r.amt) + ' 元</dd>' +
+        '<dt>手续费</dt><dd class="mono">' + money(r.fee) + ' 元</dd>' +
+        '<dt>费率</dt><dd class="mono">' + (r.rate === 0 ? '0.00%' : r.rate.toFixed(2) + '%') + '</dd>' +
+        '<dt>实际收入</dt><dd class="mono' + (r.dir === 'in' ? ' text-success' : '') + '">' + money(r.net) + ' 元</dd></dl>' +
+        '<p class="d-hint">实际收入 = 支付金额 − 手续费 · 手续费 = 支付金额 × 费率</p></div>' +
+      '<div class="d-sec"><div class="d-title">来源追溯</div><dl class="kv kv2">' +
+        '<dt>来源类型</dt><dd>' + SRC[r.srcType] + '</dd>' +
+        '<dt>来源单据号</dt><dd class="mono">' + (r.srcNo || '—') + '</dd>' +
+        '<dt>导入批次</dt><dd class="mono">' + (r.batch || '—') + '</dd></dl></div>' +
+      '<div class="d-sec"><div class="d-title">关联凭证</div>' +
+        (r.vch
+          ? '<dl class="kv kv2"><dt>凭证字号</dt><dd class="mono">' + r.vch.no + '</dd><dt>状态</dt><dd><span class="tag tag-plain ' + VTAG[r.vch.st] + '">' + VST[r.vch.st] + '</span></dd></dl>'
+          : '<p class="d-hint">该记录尚未生成凭证，可通过工具栏「生成凭证」批量生成。</p>') +
+      '</div>';
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('open');
+    $('d-close').focus();
+  }
+  function closeDrawer() {
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    if (!modal.classList.contains('open')) scrim.classList.remove('open');
+  }
+
+  function openVoucher() {
+    var list = rows().filter(function (r) { return !r.vch; });
+    if (!list.length) { toast('当前筛选范围内已无可生成凭证的记录'); return; }
+    var inS = 0, outS = 0, days = {};
+    list.forEach(function (r) { if (r.dir === 'in') inS += r.amt; else outS += Math.abs(r.amt); days[r.d] = 1; });
+    $('m-period').textContent = $('d-from').value + ' 至 ' + $('d-to').value;
+    $('m-count').textContent = list.length + ' 条（未生成凭证）';
+    $('m-in').textContent = money(inS) + ' 元';
+    $('m-out').textContent = money(outS) + ' 元';
+    $('m-vch').textContent = Object.keys(days).length + ' 张（按日归集）';
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('open');
+    $('m-cancel').focus();
+  }
+  function hideVoucher() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    if (!drawer.classList.contains('open')) scrim.classList.remove('open');
+  }
+
+  $('m-ok').addEventListener('click', function () {
+    var list = rows().filter(function (r) { return !r.vch; });
+    var days = {};
+    list.forEach(function (r) { days[r.d] = 1; });
+    hideVoucher();
+    toast('已生成 ' + Object.keys(days).length + ' 张凭证 · 期间 2026-10 · 审计日志已写入（演示）');
+  });
+  $('m-cancel').addEventListener('click', hideVoucher);
+
+  $('rows').addEventListener('click', function (e) {
+    var link = e.target.closest('.src-link');
+    if (link) { e.preventDefault(); toast('定位来源单据 ' + link.getAttribute('data-src')); return; }
+    var tr = e.target.closest('tr');
+    if (tr) openDrawer(tr.getAttribute('data-no'));
+  });
+  $('rows').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    if (e.target.closest('a,button,input,select,textarea')) return;
+    var tr = e.target.closest('tr');
+    if (tr) { e.preventDefault(); openDrawer(tr.getAttribute('data-no')); }
+  });
+
+  $('theme-btn').addEventListener('click', function () {
+    var dark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', dark);
+    $('theme-label').textContent = dark ? '浅色' : '深色';
+    try { localStorage.setItem('ff-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+  ['q','d-from','d-to','f-method','f-cat','f-src'].forEach(function (id) {
+    $(id).addEventListener('input', render);
+    $(id).addEventListener('change', render);
+  });
+
+  $('refresh-btn').addEventListener('click', function () {
+    $('loading').classList.add('show');
+    setTimeout(function () {
+      $('loading').classList.remove('show');
+      render();
+      toast('数据汇总已重新派生 · 共 ' + DATA.length + ' 条');
+    }, 420);
+  });
+  $('export-btn').addEventListener('click', function () {
+    toast('已导出 ' + rows().length + ' 行 · data_summary_20261001-1031.xlsx');
+  });
+  $('voucher-btn').addEventListener('click', openVoucher);
+  $('add-btn').addEventListener('click', function () {
+    toast('打开新增汇总表单（手工记录将标记「手工」来源）');
+  });
+
+  $('d-close').addEventListener('click', closeDrawer);
+  $('d-close2').addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', function () { hideVoucher(); closeDrawer(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (modal.classList.contains('open')) hideVoucher(); else closeDrawer(); }
+    var tag = document.activeElement.tagName;
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'SELECT') { e.preventDefault(); $('q').focus(); }
+  });
+
+  var stored = null;
+  try { stored = localStorage.getItem('ff-theme'); } catch (e) {}
+  if (stored === 'dark') { document.documentElement.classList.add('dark'); $('theme-label').textContent = '浅色'; }
+  render();
+})();
+</script>
+<script src="grid-stats.js" defer></script>
+</body>
+</html>

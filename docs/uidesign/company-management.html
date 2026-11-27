@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>账套管理 · ForgeFin</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* ===== 共享基础（沿用 bank-flow.html 的壳层辅助） ===== */
+.ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.nav-item.sub { padding: 5px 16px 5px 32px; font-size: 12.5px; }
+.nav-item.sub svg { width: 13px; height: 13px; }
+.nav-group-title { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 16px 3px; font-size: 11px; letter-spacing: .04em; color: var(--color-sidebar-muted); }
+.nav-group-title .chev { width: 11px; height: 11px; }
+.nav-count { margin-left: auto; font-size: 10.5px; color: var(--color-sidebar-muted); }
+.nav-split { height: 1px; margin: 6px 12px; background: var(--color-sidebar-hover); }
+.btn .ico { width: 14px; height: 14px; }
+.theme-toggle .i-sun { display: none; }
+html.dark .theme-toggle .i-sun { display: block; }
+html.dark .theme-toggle .i-moon { display: none; }
+
+/* 工具栏 */
+.toolbar { gap: 8px; }
+.search { position: relative; display: flex; align-items: center; }
+.search .ico { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--color-tertiary); pointer-events: none; }
+.search .input { width: 240px; min-width: 0; padding-left: 28px; }
+.toolbar .select { min-width: 120px; max-width: 150px; }
+
+/* 顶部提示条 */
+.info-banner { align-items: center; gap: 10px; padding: 9px 12px; flex: 0 0 auto; }
+.info-banner > .ico { width: 16px; height: 16px; color: var(--color-info); }
+.ib-body { min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ib-title { font-size: 13px; font-weight: 600; }
+.ib-title b { color: var(--color-brand); }
+.ib-text { font-size: 12px; color: var(--color-secondary); }
+.ib-text b { font-family: var(--mono); color: var(--color-primary); font-weight: 600; }
+
+/* 账套卡片网格 */
+.card-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  align-content: start;
+  padding-bottom: 2px;
+}
+.c-card {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.c-card:hover { border-color: var(--color-main); box-shadow: var(--shadow-md); }
+.c-card.current { border-color: var(--color-brand); }
+.c-card.current:hover { box-shadow: 0 2px 8px var(--color-brand-soft), var(--shadow-md); }
+.c-card.disabled { opacity: .55; }
+.c-card.disabled:hover { border-color: var(--color-border); box-shadow: var(--shadow-sm); }
+
+.c-card-head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 14px 4px; }
+.c-card-logo {
+  width: 30px; height: 30px; flex: 0 0 auto;
+  border-radius: var(--radius-md);
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  display: flex; align-items: center; justify-content: center;
+}
+.c-card-logo .ico { width: 16px; height: 16px; }
+.c-card.disabled .c-card-logo { background: var(--color-draft-soft); color: var(--color-draft); }
+.c-card-name { font-size: 14.5px; font-weight: 600; line-height: 1.35; min-width: 0; }
+.c-card-tags { margin-left: auto; display: flex; gap: 6px; flex: 0 0 auto; }
+
+.c-card-body { padding: 8px 14px 4px; display: flex; flex-direction: column; gap: 7px; flex: 1 1 auto; }
+.c-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; }
+.c-row .k { color: var(--color-tertiary); flex: 0 0 auto; }
+.c-row .v { color: var(--color-secondary); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-row .v.mono { font-family: var(--mono); font-size: 12px; }
+.c-row .v.strong { color: var(--color-primary); font-weight: 500; }
+
+.c-card-actions {
+  display: flex; align-items: center; gap: 2px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--color-border-light);
+}
+.c-act {
+  height: 26px; padding: 0 8px;
+  border: 0; background: transparent;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px; color: var(--color-secondary);
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+  white-space: nowrap;
+}
+.c-act .ico { width: 13px; height: 13px; }
+.c-act:hover { background: var(--color-surface-hover); color: var(--color-primary); }
+.c-act.primary { color: var(--color-brand); }
+.c-act:disabled { color: var(--color-disabled); cursor: not-allowed; }
+.c-act:disabled:hover { background: transparent; color: var(--color-disabled); }
+.c-more { position: relative; margin-left: auto; }
+.c-more-menu {
+  position: absolute; right: 0; bottom: 32px;
+  min-width: 108px; padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  display: none; z-index: 20;
+}
+.c-more-menu.open { display: block; }
+.c-more-menu button {
+  display: flex; align-items: center; gap: 7px;
+  width: 100%; padding: 6px 9px;
+  border: 0; background: transparent; border-radius: var(--radius-sm);
+  font-size: 12.5px; color: var(--color-secondary); text-align: left;
+}
+.c-more-menu button:hover { background: var(--color-surface-hover); color: var(--color-primary); }
+.c-more-menu button.danger:hover { background: var(--color-danger-soft); color: var(--color-danger); }
+.c-more-menu button:disabled { color: var(--color-disabled); cursor: not-allowed; }
+.c-more-menu .ico { width: 13px; height: 13px; }
+
+/* 空态 */
+.empty { cursor: default; }
+
+/* 抽屉 */
+.drawer { width: 480px; }
+.drawer-head .mono { margin-left: auto; font-size: 11.5px; color: var(--color-tertiary); }
+.drawer-body { gap: 14px; }
+.d-sec { display: flex; flex-direction: column; gap: 8px; }
+.d-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--color-secondary); }
+.d-title::before { content: ""; width: 2px; height: 11px; border-radius: 1px; background: var(--color-brand); }
+.kv2 { grid-template-columns: 92px 1fr; font-size: 12.5px; gap: 7px 10px; }
+.kv2 dd.mono { font-size: 12px; }
+.overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ov-item { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 10px 12px; background: var(--color-surface); }
+.ov-label { font-size: 11.5px; color: var(--color-tertiary); }
+.ov-value { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; color: var(--color-primary); }
+.ov-value.sm { font-size: 12.5px; font-family: var(--mono); font-weight: 500; line-height: 1.5; padding-top: 2px; }
+.d-hint { margin: 0; font-size: 12.5px; color: var(--color-tertiary); line-height: 1.6; }
+
+/* 720px 表单弹窗 */
+.modal-form { display: none; width: 720px; }
+.modal-form.open { display: flex; }
+.modal-head { display: flex; align-items: center; gap: 8px; padding: 16px 20px 0; }
+.modal-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.modal-head .sub { font-size: 12px; color: var(--color-tertiary); }
+.modal-head .btn { margin-left: auto; }
+.modal-body { padding: 14px 20px 4px; display: flex; flex-direction: column; gap: 12px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 20px 16px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.form-grid .field.full { grid-column: 1 / -1; }
+.field .select, .field .input { width: 100%; min-width: 0; }
+.err-msg { font-size: 12px; color: var(--color-danger); display: none; }
+.err-msg.show { display: block; }
+.radio-group { display: flex; gap: 16px; flex-wrap: wrap; }
+.radio { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-primary); cursor: pointer; }
+.radio input { accent-color: var(--color-brand); width: 14px; height: 14px; }
+.radio .radio-sub { color: var(--color-tertiary); font-size: 12px; }
+
+/* 二次确认弹窗 */
+.modal-sm { display: none; width: 460px; max-height: none; }
+.modal-sm.open { display: flex; }
+.m-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 0; font-size: 14px; font-weight: 600; }
+.m-head .ico { color: var(--color-danger); }
+.m-head .ico.warn { color: var(--color-warning); }
+.m-body { padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.m-impact { display: grid; grid-template-columns: 82px 1fr; gap: 7px 10px; padding: 10px 12px; font-size: 12.5px; background: var(--color-danger-soft); border-left: 3px solid var(--color-danger); border-radius: var(--radius-sm); }
+.m-impact.warn { background: var(--color-warning-soft); border-left-color: var(--color-warning); }
+.m-impact dt { color: var(--color-secondary); }
+.m-impact dd { margin: 0; color: var(--color-primary); }
+.m-impact dd.mono { font-family: var(--mono); font-size: 12px; }
+.m-field { display: flex; flex-direction: column; gap: 5px; }
+.m-field .label { font-size: 12.5px; color: var(--color-secondary); }
+.m-field textarea { width: 100%; min-height: 64px; padding: 8px 10px; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface); font-size: 13px; resize: vertical; }
+.m-field textarea:focus { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 2px var(--color-brand-soft); }
+.m-field textarea.input-error { border-color: var(--color-danger); }
+.m-note { margin: 0; font-size: 12px; color: var(--color-tertiary); line-height: 1.55; }
+.m-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 14px; }
+
+.toast { position: fixed; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--color-primary); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--transition-fast), transform var(--transition-fast); z-index: 60; }
+.toast.show { opacity: 1; transform: none; }
+.toast .ico { width: 14px; height: 14px; color: var(--color-brand); }
+html.dark .ops-link, html.dark .toast .ico { color: var(--color-brand-hover); }
+.status-bar b { font-family: var(--mono); font-weight: 600; color: var(--color-secondary); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.5l5.5 4.7V13a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5z"/><path d="M6.3 13.5V9.4h3.4v4.1"/></symbol>
+<symbol id="i-ledger" viewBox="0 0 16 16"><path d="M3.2 2.6h8.3a1.3 1.3 0 0 1 1.3 1.3v9.5H4.5a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M3.2 11.3a1.3 1.3 0 0 1 1.3-1.3h8.3"/></symbol>
+<symbol id="i-report" viewBox="0 0 16 16"><path d="M2.5 13.5h11"/><path d="M4.7 11V7.4M8 11V4.4M11.3 11V8.8"/></symbol>
+<symbol id="i-receive" viewBox="0 0 16 16"><path d="M8 2.8v6.6M5.4 6.8 8 9.4l2.6-2.6"/><path d="M2.8 11.6v1.6h10.4v-1.6"/></symbol>
+<symbol id="i-pay" viewBox="0 0 16 16"><path d="M8 13.2V6.6M5.4 9.2 8 6.6l2.6 2.6"/><path d="M2.8 4.4V2.8h10.4v1.6"/></symbol>
+<symbol id="i-asset" viewBox="0 0 16 16"><path d="M2.6 5.4 8 2.6l5.4 2.8v5.2L8 13.4l-5.4-2.8z"/><path d="M2.6 5.4 8 8.2l5.4-2.8M8 8.2v5.2"/></symbol>
+<symbol id="i-cashier" viewBox="0 0 16 16"><path d="M2.6 5.4h10.8v7.2H2.6z"/><path d="M2.6 5.4 11 2.8v2.6"/><path d="M10.6 9h2.8"/></symbol>
+<symbol id="i-budget" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6V8h5.4"/></symbol>
+<symbol id="i-tax" viewBox="0 0 16 16"><path d="M12 4 4 12"/><circle cx="4.8" cy="4.8" r="1.5"/><circle cx="11.2" cy="11.2" r="1.5"/></symbol>
+<symbol id="i-import" viewBox="0 0 16 16"><path d="M8 10.4V2.8M5.4 5.4 8 2.8l2.6 2.6"/><path d="M2.8 10.2v3h10.4v-3"/></symbol>
+<symbol id="i-recon" viewBox="0 0 16 16"><path d="M2.8 6h9.4L9.8 3.6"/><path d="M13.2 10H3.8l2.4 2.4"/></symbol>
+<symbol id="i-audit" viewBox="0 0 16 16"><path d="M2.8 3.4h7.4M2.8 7h5.4M2.8 10.6h3.6"/><path d="M9.6 11.2l1.7 1.7 2.9-3.3"/></symbol>
+<symbol id="i-bank" viewBox="0 0 16 16"><path d="M2.6 6.4 8 3l5.4 3.4"/><path d="M4.2 6.9v5M8 6.9v5M11.8 6.9v5M2.6 13.2h10.8"/></symbol>
+<symbol id="i-order" viewBox="0 0 16 16"><path d="M4 2.8h8v10.4l-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M6 6.2h4M6 9h4"/></symbol>
+<symbol id="i-store" viewBox="0 0 16 16"><path d="M3 6.6h10V13H3z"/><path d="M2.8 6.6 3.9 3h8.2l1.1 3.6M6.4 9.6h3.2"/></symbol>
+<symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.8 3.4h10.4v7.2H7.6L4.2 13.2v-2.6H2.8z"/></symbol>
+<symbol id="i-sum" viewBox="0 0 16 16"><rect x="2.6" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="9" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="2.6" y="9" width="4.4" height="4.4" rx=".8"/><rect x="9" y="9" width="4.4" height="4.4" rx=".8"/></symbol>
+<symbol id="i-book" viewBox="0 0 16 16"><rect x="2.6" y="3" width="10.8" height="4" rx="1"/><rect x="2.6" y="9" width="10.8" height="4" rx="1"/></symbol>
+<symbol id="i-set" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.6v1.8M8 11.6v1.8M2.6 8h1.8M11.6 8h1.8M4.2 4.2l1.3 1.3M10.5 10.5l1.3 1.3M11.8 4.2l-1.3 1.3M5.5 10.5l-1.3 1.3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.6 6.4 8 9.8l3.4-3.4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 16 16"><path d="M12.8 8a4.8 4.8 0 1 1-1.4-3.4"/><path d="M13 2.6v3.2h-3.2"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9.4 4.4 13 8l-3.6 3.6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.8 13.6 13H2.4z"/><path d="M8 6.6v3.2M8 11.6v.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.2 8.4 6.4 11.6 12.8 4.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.2" cy="7.2" r="4.4"/><path d="M10.6 10.6 13.6 13.6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.8 4.2h10.4L9.2 8.8v4.4l-2.4-1.4V8.8z"/></symbol>
+<symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.8v7M5.4 7.2 8 9.8l2.6-2.6"/><path d="M2.8 12.4h10.4"/></symbol>
+<symbol id="i-close" viewBox="0 0 16 16"><path d="M4.4 4.4 11.6 11.6M11.6 4.4 4.4 11.6"/></symbol>
+<symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></symbol>
+<symbol id="i-moon" viewBox="0 0 16 16"><path d="M12.6 9.6A5.2 5.2 0 0 1 6.4 3.4 5.4 5.4 0 1 0 12.6 9.6z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-check-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V9"/><path d="M19 21V3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+<symbol id="i-edit" viewBox="0 0 16 16"><path d="M11.3 2.5 13.5 4.7 5.6 12.6H3.4v-2.2z"/><path d="M9.5 4.3l2.2 2.2"/></symbol>
+<symbol id="i-ban" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M4.2 4.2 11.8 11.8"/></symbol>
+<symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></symbol>
+<symbol id="i-db" viewBox="0 0 16 16"><ellipse cx="8" cy="3.4" rx="4.6" ry="1.8"/><path d="M3.4 3.4v9.2c0 1 2.1 1.8 4.6 1.8s4.6-.8 4.6-1.8V3.4"/><path d="M3.4 8c0 1 2.1 1.8 4.6 1.8S12.6 9 12.6 8"/></symbol>
+<symbol id="i-building" viewBox="0 0 16 16"><path d="M3 13.5V2.9h6v10.6M9 5.5h4v8"/><path d="M5 5.5h2M5 8h2M5 10.5h2M11 8h.01M11 10.5h.01M2.5 13.5h11"/></symbol>
+<symbol id="i-swap" viewBox="0 0 16 16"><path d="M3 6.5h9.5M9.5 3.5 12.5 6.5 9.5 9.5"/><path d="M13 9.5H3.5M6.5 6.5 3.5 9.5 6.5 12.5"/></symbol>
+<symbol id="i-backup" viewBox="0 0 16 16"><path d="M2.6 4.6h10.8v8H2.6z"/><path d="M6.2 2.6h3.6v2H6.2z"/><path d="M5.5 8.5 8 11l2.5-2.5M8 11V6.5"/></symbol>
+<symbol id="i-archive" viewBox="0 0 16 16"><path d="M2.6 5.4h10.8v7H2.6z"/><path d="M2.6 5.4 4.4 2.8h7.2l1.8 2.6"/><path d="M6.2 8.4h3.6"/></symbol>
+<symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 7.4v3.2M8 5.4v.01"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sidebar" data-od-id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div class="brand-name">ForgeFin</div>
+      <span class="brand-sub">示例账套</span>
+    </div>
+    <nav class="nav scrollbar-thin" aria-label="主导航">
+      <a class="nav-item" href="index.html"><svg><use href="#i-home"/></svg>首页</a>
+      <div class="nav-group-title" data-nav-group="ledger"><svg class="chev"><use href="#i-chev"/></svg>总账<span class="nav-count">10</span></div>
+      <a class="nav-item sub" href="voucher-management.html"><svg><use href="#i-file"/></svg>凭证管理</a>
+      <a class="nav-item sub" href="voucher-entry.html"><svg><use href="#i-file-plus"/></svg>凭证录入</a>
+      <a class="nav-item sub" href="voucher-audit.html"><svg><use href="#i-check-square"/></svg>凭证审核</a>
+      <a class="nav-item sub" href="voucher-query.html"><svg><use href="#i-search"/></svg>凭证查询</a>
+      <a class="nav-item sub" href="chart-of-accounts.html"><svg><use href="#i-scale"/></svg>会计科目</a>
+      <a class="nav-item sub" href="contacts.html"><svg><use href="#i-users"/></svg>客户/供应商</a>
+      <a class="nav-item sub" href="account-balance.html"><svg><use href="#i-scale"/></svg>科目余额</a>
+      <a class="nav-item sub" href="detailed-ledger.html"><svg><use href="#i-list"/></svg>明细账</a>
+      <a class="nav-item sub" href="general-ledger.html"><svg><use href="#i-book-open"/></svg>总账</a>
+      <a class="nav-item sub" href="trial-balance.html"><svg><use href="#i-bar-chart"/></svg>试算平衡表</a>
+      <a class="nav-item" href="report-center.html"><svg><use href="#i-report"/></svg>报表中心</a>
+      <a class="nav-item" href="accounts-receivable.html"><svg><use href="#i-receive"/></svg>应收管理</a>
+      <a class="nav-item" href="accounts-payable.html"><svg><use href="#i-pay"/></svg>应付管理</a>
+      <a class="nav-item" href="fixed-assets.html"><svg><use href="#i-asset"/></svg>固定资产</a>
+      <a class="nav-item" href="cashier.html"><svg><use href="#i-cashier"/></svg>出纳管理</a>
+      <a class="nav-item" href="budget.html"><svg><use href="#i-budget"/></svg>预算管理</a>
+      <a class="nav-item" href="tax.html"><svg><use href="#i-tax"/></svg>税务管理</a>
+      <div class="nav-group-title" data-nav-group="raw"><svg class="chev"><use href="#i-chev"/></svg>原始凭证<span class="nav-count">8</span></div>
+      <a class="nav-item sub" href="import-center.html"><svg><use href="#i-import"/></svg>导入中心</a>
+      <a class="nav-item sub" href="reconciliation.html"><svg><use href="#i-recon"/></svg>对账中心<span class="nav-badge">6</span></a>
+      <a class="nav-item sub" href="audit-log.html"><svg><use href="#i-audit"/></svg>审计日志</a>
+      <a class="nav-item sub" href="bank-flow.html"><svg><use href="#i-bank"/></svg>银行流水</a>
+      <a class="nav-item sub" href="order-flow.html"><svg><use href="#i-order"/></svg>订单流水</a>
+      <a class="nav-item sub" href="store-collection.html"><svg><use href="#i-store"/></svg>店面收款</a>
+      <a class="nav-item sub" href="chat-records.html"><svg><use href="#i-chat"/></svg>聊天记录</a>
+      <a class="nav-item sub" href="data-summary.html"><svg><use href="#i-sum"/></svg>数据汇总</a>
+      <div class="nav-split"></div>
+      <a class="nav-item active" href="company-management.html" aria-current="page"><svg><use href="#i-book"/></svg>账套管理</a>
+      <a class="nav-item" href="settings.html"><svg><use href="#i-set"/></svg>系统设置</a>
+    </nav>
+    <div class="nav-foot"><span class="dot"></span>账套正常 · 2026 年度</div>
+  </aside>
+
+  <div class="main">
+    <header class="header" data-od-id="header">
+      <div class="crumb">
+        <span class="crumb-group">系统</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current">账套管理</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn theme-toggle" id="theme-btn" data-od-id="theme-toggle" aria-label="切换浅色或深色主题">
+          <svg class="ico i-sun"><use href="#i-sun"/></svg>
+          <svg class="ico i-moon"><use href="#i-moon"/></svg>
+          <span id="theme-label">深色</span>
+        </button>
+        <button class="btn btn-icon" id="refresh-btn" title="刷新" aria-label="刷新"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="banner info-banner" data-od-id="company-info-banner">
+        <svg class="ico"><use href="#i-info"/></svg>
+        <div class="ib-body">
+          <span class="ib-title">当前账套：<b id="banner-company">示例商贸有限公司</b></span>
+          <span class="ib-text">数据文件 <b id="banner-dbfile">forgefin_company_1.db</b> · 一账套一库，切换账套后页面数据全部切换、相互隔离</span>
+        </div>
+      </div>
+
+      <div class="toolbar" data-od-id="toolbar">
+        <div class="search">
+          <svg class="ico"><use href="#i-search"/></svg>
+          <input class="input" id="q" type="search" placeholder="公司名称 / 统一社会信用代码 / 法人" aria-label="关键字搜索">
+        </div>
+        <select class="select" id="f-status" aria-label="状态">
+          <option value="">全部状态</option>
+          <option value="enabled">启用</option>
+          <option value="disabled">停用</option>
+        </select>
+        <div class="toolbar-spacer"></div>
+        <button class="btn" id="import-btn" data-od-id="import-company-btn"><svg class="ico"><use href="#i-import"/></svg>导入账套</button>
+        <button class="btn btn-primary" id="new-btn" data-od-id="new-company-btn"><svg class="ico"><use href="#i-plus"/></svg>新建账套</button>
+      </div>
+
+      <div class="card-grid scrollbar-thin" id="card-grid" data-od-id="company-card-grid"></div>
+
+      <div class="empty" id="empty" data-od-id="company-empty" style="display:none">
+        <div class="empty-ico" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-surface-alt);border:1px solid var(--color-border);color:var(--color-tertiary)"><svg class="ico" style="width:20px;height:20px"><use href="#i-building"/></svg></div>
+        <div class="empty-title" id="empty-title">尚未创建账套</div>
+        <p class="empty-desc" id="empty-desc">创建第一个账套，开始录入财务数据。</p>
+        <button class="btn btn-primary" id="empty-new-btn"><svg class="ico"><use href="#i-plus"/></svg>新建账套</button>
+      </div>
+
+      <div class="status-bar" data-od-id="page-footer">
+        <div class="footer-stats"><span class="footer-hint">账套管理 · 一账套一库，切换后数据完全隔离</span></div>
+        <div class="footer-right">
+          <span class="footer-total">共 <b id="footer-total">0</b> 个账套 · 启用 <b id="footer-enabled">0</b> · 停用 <b id="footer-disabled">0</b></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" aria-hidden="true" data-od-id="company-drawer">
+  <div class="drawer-head">
+    <h2 id="d-title">账套详情</h2>
+    <span class="mono" id="d-code"></span>
+    <button class="btn btn-icon btn-ghost" id="d-close" aria-label="关闭详情"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body scrollbar-thin" id="d-body"></div>
+  <div class="drawer-foot">
+    <button class="btn" id="d-edit">编辑</button>
+    <button class="btn" id="d-backup"><svg class="ico"><use href="#i-backup"/></svg>备份</button>
+    <button class="btn btn-danger" id="d-disable">停用</button>
+  </div>
+</aside>
+
+<div class="modal modal-form" id="form-modal" role="dialog" aria-modal="true" aria-labelledby="f-title" aria-hidden="true" data-od-id="company-form-modal">
+  <div class="modal-head">
+    <h2 id="f-title">新建账套</h2>
+    <span class="sub" id="f-sub">一账套一库，新账套拥有独立的科目表与数据文件</span>
+    <button class="btn btn-icon btn-ghost" id="f-close" aria-label="关闭"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="modal-body">
+    <div class="form-grid">
+      <div class="field full">
+        <label class="label" for="f-name">公司名称 <span class="text-danger">*</span></label>
+        <input class="input" id="f-name" type="text" placeholder="公司全称">
+      </div>
+      <div class="field">
+        <label class="label" for="f-code">统一社会信用代码 <span class="text-danger">*</span></label>
+        <input class="input" id="f-code" type="text" placeholder="18 位" style="font-family:var(--mono)" maxlength="18">
+      </div>
+      <div class="field">
+        <label class="label" for="f-legal">法人</label>
+        <input class="input" id="f-legal" type="text" placeholder="法定代表人">
+      </div>
+      <div class="field">
+        <label class="label" for="f-currency">币种</label>
+        <select class="select" id="f-currency">
+          <option value="CNY" selected>CNY · 人民币</option>
+          <option value="USD">USD · 美元</option>
+          <option value="EUR">EUR · 欧元</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="f-period">会计期间起始月</label>
+        <select class="select" id="f-period">
+          <option value="1" selected>1 月</option><option value="2">2 月</option><option value="3">3 月</option>
+          <option value="4">4 月</option><option value="5">5 月</option><option value="6">6 月</option>
+          <option value="7">7 月</option><option value="8">8 月</option><option value="9">9 月</option>
+          <option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="label" for="f-date">启用日期</label>
+        <input class="input" id="f-date" type="date" value="2026-03-06">
+      </div>
+      <div class="field full">
+        <label class="label">初始化方式</label>
+        <div class="radio-group" role="radiogroup" aria-label="初始化方式">
+          <label class="radio"><input type="radio" name="init" value="empty" checked> 空账套 <span class="radio-sub">仅建基础科目，手动录入</span></label>
+          <label class="radio"><input type="radio" name="init" value="copy"> 复制现有科目表 <span class="radio-sub">从现有账套复制</span></label>
+        </div>
+      </div>
+      <div class="field full" id="copy-field" style="display:none">
+        <label class="label" for="f-copy">复制自账套</label>
+        <select class="select" id="f-copy"></select>
+      </div>
+    </div>
+    <span class="err-msg" id="f-err"></span>
+  </div>
+  <div class="modal-foot">
+    <button class="btn" id="f-cancel">取消</button>
+    <button class="btn btn-primary" id="f-save">创建账套</button>
+  </div>
+</div>
+
+<div class="modal modal-sm" id="action-modal" role="dialog" aria-modal="true" aria-labelledby="m-title" aria-hidden="true" data-od-id="company-confirm-modal">
+  <div class="m-head"><svg class="ico" id="m-ico"><use href="#i-alert"/></svg><span id="m-title">确认操作</span></div>
+  <div class="m-body">
+    <dl class="m-impact" id="m-impact"></dl>
+    <div class="m-field" id="m-reason-wrap" style="display:none">
+      <label class="label" for="m-reason">停用原因 <span class="text-danger">*</span></label>
+      <textarea class="input" id="m-reason" placeholder="必填：说明停用原因"></textarea>
+      <span class="err-msg" id="m-reason-err">请填写停用原因</span>
+    </div>
+    <p class="m-note" id="m-note"></p>
+  </div>
+  <div class="m-foot">
+    <button class="btn" id="m-cancel">取消</button>
+    <button class="btn btn-danger" id="m-ok">确认</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="ico"><use href="#i-check"/></svg><span id="toast-text"></span></div>
+
+<script>
+(function () {
+  var COMPANIES = [
+    { id:'c1', name:'示例商贸有限公司', code:'91330106MA27XD2Q1A', legal:'张伟', currency:'CNY', founded:'2025-01-01', lastBackup:'2026-03-05 02:00', size:'12.4 MB', status:'enabled', current:true, dbFile:'forgefin_company_1.db', addr:'杭州市西湖区文三路 100 号', phone:'0571-8888-6666', vouchers:1284, subjects:86, contacts:132 },
+    { id:'c2', name:'示例建筑工程有限公司', code:'91330108MA1WXK3R2B', legal:'李强', currency:'CNY', founded:'2025-06-01', lastBackup:'2026-03-04 23:30', size:'8.6 MB', status:'enabled', current:false, dbFile:'forgefin_company_2.db', addr:'杭州市滨江区江南大道 518 号', phone:'0571-8222-3333', vouchers:642, subjects:74, contacts:88 },
+    { id:'c3', name:'示例健康管理有限公司', code:'91330110MA2CK9L8M7', legal:'王芳', currency:'CNY', founded:'2025-03-01', lastBackup:'2025-12-28 01:15', size:'15.8 MB', status:'disabled', current:false, dbFile:'forgefin_company_3.db', addr:'杭州市余杭区未来科技城 120 号', phone:'0571-8666-9999', vouchers:2108, subjects:92, contacts:156 }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function findById(id) { for (var i = 0; i < COMPANIES.length; i++) if (COMPANIES[i].id === id) return COMPANIES[i]; return null; }
+  function currentCompany() { for (var i = 0; i < COMPANIES.length; i++) if (COMPANIES[i].current) return COMPANIES[i]; return null; }
+
+  var state = { q: '', status: '', selectedId: null };
+  var scrim = $('scrim'), drawer = $('drawer'), formModal = $('form-modal'), actionModal = $('action-modal');
+  var editId = null, action = null, actionTarget = null;
+
+  /* ---------- 列表 ---------- */
+  function visibleList() {
+    var kw = state.q.toLowerCase();
+    return COMPANIES.filter(function (c) {
+      if (state.status && c.status !== state.status) return false;
+      if (kw) {
+        var hay = (c.name + c.code + c.legal).toLowerCase();
+        if (hay.indexOf(kw) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderBanner() {
+    var cur = currentCompany();
+    $('banner-company').textContent = cur ? cur.name : '未设置';
+    $('banner-dbfile').textContent = cur ? cur.dbFile : '—';
+  }
+
+  function cardHtml(c) {
+    var isCur = c.current;
+    var isOff = c.status === 'disabled';
+    var cls = 'c-card' + (isCur ? ' current' : '') + (isOff ? ' disabled' : '');
+    var tags = '';
+    if (isCur) tags += '<span class="tag tag-plain tag-success" data-od-id="current-badge">当前账套</span>';
+    else if (isOff) tags += '<span class="tag tag-plain tag-draft">停用</span>';
+    var menu = '';
+    if (isCur) {
+      menu = '<button type="button" data-op="disable" disabled title="当前账套不可停用">停用</button>';
+    } else if (isOff) {
+      menu = '<button type="button" data-op="archive">归档</button><button type="button" data-op="enable">启用</button>';
+    } else {
+      menu = '<button type="button" data-op="archive">归档</button><button type="button" data-op="disable" class="danger">停用</button>';
+    }
+    return '<div class="' + cls + '" tabindex="0" data-id="' + c.id + '" data-od-id="company-card-' + c.id + '">' +
+      '<div class="c-card-head">' +
+        '<div class="c-card-logo"><svg class="ico"><use href="#i-building"/></svg></div>' +
+        '<div class="c-card-name">' + esc(c.name) + '</div>' +
+        '<div class="c-card-tags">' + tags + '</div>' +
+      '</div>' +
+      '<div class="c-card-body">' +
+        '<div class="c-row"><span class="k">统一社会信用代码</span><span class="v mono">' + esc(c.code) + '</span></div>' +
+        '<div class="c-row"><span class="k">法人</span><span class="v">' + esc(c.legal) + '</span></div>' +
+        '<div class="c-row"><span class="k">币种</span><span class="v mono">' + esc(c.currency) + '</span></div>' +
+        '<div class="c-row"><span class="k">建账日期</span><span class="v mono">' + esc(c.founded) + '</span></div>' +
+        '<div class="c-row"><span class="k">最近备份</span><span class="v mono">' + esc(c.lastBackup) + '</span></div>' +
+        '<div class="c-row"><span class="k">数据库大小</span><span class="v mono strong">' + esc(c.size) + '</span></div>' +
+      '</div>' +
+      '<div class="c-card-actions">' +
+        '<button class="c-act primary" type="button" data-op="switch"' + (isCur ? ' disabled title="已是当前账套"' : (isOff ? ' disabled title="账套已停用，不可切换"' : '')) + '><svg class="ico"><use href="#i-swap"/></svg>' + (isCur ? '当前' : '切换') + '</button>' +
+        '<button class="c-act" type="button" data-op="edit"><svg class="ico"><use href="#i-edit"/></svg>编辑</button>' +
+        '<button class="c-act" type="button" data-op="backup"><svg class="ico"><use href="#i-backup"/></svg>备份</button>' +
+        '<div class="c-more">' +
+          '<button class="c-act" type="button" data-op="more" aria-expanded="false"><svg class="ico"><use href="#i-more"/></svg>更多</button>' +
+          '<div class="c-more-menu">' + menu + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function render() {
+    var list = visibleList();
+    var noAll = COMPANIES.length === 0;
+    $('card-grid').style.display = list.length ? '' : 'none';
+    $('empty').style.display = list.length ? 'none' : 'flex';
+    if (noAll) {
+      $('empty-title').textContent = '尚未创建账套';
+      $('empty-desc').textContent = '创建第一个账套，开始录入财务数据。';
+      $('empty-new-btn').style.display = '';
+    } else {
+      $('empty-title').textContent = '没有匹配的账套';
+      $('empty-desc').textContent = '调整关键字或状态筛选后重试。';
+      $('empty-new-btn').style.display = 'none';
+    }
+    $('card-grid').innerHTML = list.map(cardHtml).join('');
+    var en = COMPANIES.filter(function (c) { return c.status === 'enabled'; }).length;
+    var dis = COMPANIES.filter(function (c) { return c.status === 'disabled'; }).length;
+    $('footer-total').textContent = COMPANIES.length;
+    $('footer-enabled').textContent = en;
+    $('footer-disabled').textContent = dis;
+  }
+
+  /* ---------- 抽屉 ---------- */
+  function openDrawer(id) {
+    var c = findById(id);
+    if (!c) return;
+    state.selectedId = id;
+    $('d-code').textContent = c.dbFile;
+    $('d-body').innerHTML =
+      '<div class="d-sec"><div class="d-title">基础信息</div><dl class="kv kv2">' +
+      '<dt>名称</dt><dd>' + esc(c.name) + '</dd>' +
+      '<dt>统一社会信用代码</dt><dd class="mono">' + esc(c.code) + '</dd>' +
+      '<dt>法人</dt><dd>' + esc(c.legal) + '</dd>' +
+      '<dt>币种</dt><dd class="mono">' + esc(c.currency) + '</dd>' +
+      '<dt>地址</dt><dd>' + esc(c.addr) + '</dd>' +
+      '<dt>电话</dt><dd class="mono">' + esc(c.phone) + '</dd>' +
+      '<dt>建账日期</dt><dd class="mono">' + esc(c.founded) + '</dd>' +
+      '<dt>状态</dt><dd><span class="tag tag-plain ' + (c.status === 'enabled' ? 'tag-success' : 'tag-draft') + '">' + (c.status === 'enabled' ? '启用' : '停用') + '</span>' + (c.current ? ' <span class="tag tag-plain tag-success">当前</span>' : '') + '</dd>' +
+      '</dl></div>' +
+      '<div class="d-sec"><div class="d-title">数据概况</div><div class="overview-grid">' +
+        '<div class="ov-item"><div class="ov-label">凭证数</div><div class="ov-value">' + c.vouchers.toLocaleString('en-US') + '</div></div>' +
+        '<div class="ov-item"><div class="ov-label">科目数</div><div class="ov-value">' + c.subjects.toLocaleString('en-US') + '</div></div>' +
+        '<div class="ov-item"><div class="ov-label">往来单位数</div><div class="ov-value">' + c.contacts.toLocaleString('en-US') + '</div></div>' +
+        '<div class="ov-item"><div class="ov-label">最近一次备份</div><div class="ov-value sm">' + esc(c.lastBackup) + '</div></div>' +
+      '</div></div>' +
+      '<p class="d-hint">数据文件：' + esc(c.dbFile) + '。切换账套后本页及全部业务页面读取的数据源随之切换，各账套相互隔离。</p>';
+    var dBtn = $('d-disable');
+    dBtn.textContent = c.status === 'enabled' ? '停用' : '启用';
+    dBtn.className = 'btn' + (c.status === 'enabled' ? ' btn-danger' : '');
+    dBtn.disabled = c.current && c.status === 'enabled';
+    dBtn.title = (c.current && c.status === 'enabled') ? '当前账套不可停用' : '';
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('open');
+    $('d-close').focus();
+  }
+  function closeDrawer() {
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    if (!formModal.classList.contains('open') && !actionModal.classList.contains('open')) scrim.classList.remove('open');
+  }
+
+  /* ---------- 通用二次确认 ---------- */
+  function openConfirm(opts) {
+    action = opts.action;
+    actionTarget = opts.target;
+    $('m-title').textContent = opts.title;
+    $('m-ico').innerHTML = '<use href="' + (opts.danger ? '#i-alert' : '#i-alert') + '"/>';
+    $('m-ico').className = 'ico' + (opts.danger ? '' : ' warn');
+    $('m-impact').className = 'm-impact' + (opts.danger ? '' : ' warn');
+    $('m-impact').innerHTML = opts.impact.map(function (row) {
+      return '<dt>' + row[0] + '</dt><dd class="' + (row[2] ? 'mono' : '') + '">' + row[1] + '</dd>';
+    }).join('');
+    $('m-note').textContent = opts.note || '';
+    $('m-reason-wrap').style.display = opts.reason ? '' : 'none';
+    $('m-reason').value = '';
+    $('m-reason').classList.remove('input-error');
+    $('m-reason-err').classList.remove('show');
+    var ok = $('m-ok');
+    ok.textContent = opts.okLabel || '确认';
+    ok.className = 'btn' + (opts.danger ? ' btn-danger' : ' btn-primary');
+    actionModal.classList.add('open');
+    actionModal.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('open');
+    $('m-cancel').focus();
+  }
+  function closeConfirm() {
+    actionModal.classList.remove('open');
+    actionModal.setAttribute('aria-hidden', 'true');
+    if (!drawer.classList.contains('open') && !formModal.classList.contains('open')) scrim.classList.remove('open');
+  }
+
+  function doSwitch() {
+    var target = actionTarget;
+    var from = currentCompany();
+    COMPANIES.forEach(function (c) { c.current = (c.id === target.id); });
+    closeConfirm();
+    closeDrawer();
+    render();
+    renderBanner();
+    toast('已切换到「' + target.name + '」，页面数据源已切换为 ' + target.dbFile);
+  }
+
+  function doDisable() {
+    var reason = $('m-reason').value.trim();
+    if (!reason) { $('m-reason').classList.add('input-error'); $('m-reason-err').classList.add('show'); return; }
+    var target = actionTarget;
+    target.status = 'disabled';
+    var name = target.name;
+    closeConfirm();
+    closeDrawer();
+    render();
+    toast('账套「' + name + '」已停用');
+  }
+
+  /* ---------- 表单弹窗 ---------- */
+  function openForm(edit) {
+    editId = edit ? edit.id : null;
+    $('f-title').textContent = edit ? '编辑账套' : '新建账套';
+    $('f-sub').textContent = edit ? '修改基础信息，不改变数据文件' : '一账套一库，新账套拥有独立的科目表与数据文件';
+    $('f-name').value = edit ? edit.name : '';
+    $('f-code').value = edit ? edit.code : '';
+    $('f-legal').value = edit ? edit.legal : '';
+    $('f-currency').value = edit ? edit.currency : 'CNY';
+    $('f-period').value = '1';
+    $('f-date').value = edit ? edit.founded : '2026-03-06';
+    var radios = document.querySelectorAll('input[name="init"]');
+    radios[0].checked = true;
+    $('copy-field').style.display = 'none';
+    // 复制自下拉：列出现有账套
+    $('f-copy').innerHTML = COMPANIES.filter(function (c) { return c.id !== editId; }).map(function (c) {
+      return '<option value="' + c.id + '">' + esc(c.name) + '</option>';
+    }).join('');
+    $('f-err').classList.remove('show');
+    formModal.classList.add('open');
+    formModal.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('open');
+    $('f-name').focus();
+  }
+  function closeForm() {
+    formModal.classList.remove('open');
+    formModal.setAttribute('aria-hidden', 'true');
+    if (!drawer.classList.contains('open') && !actionModal.classList.contains('open')) scrim.classList.remove('open');
+  }
+  document.querySelectorAll('input[name="init"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      $('copy-field').style.display = this.value === 'copy' ? '' : 'none';
+    });
+  });
+
+  function err(m) { $('f-err').textContent = m; $('f-err').classList.add('show'); }
+  function saveForm() {
+    var name = $('f-name').value.trim();
+    var code = $('f-code').value.trim().toUpperCase();
+    var legal = $('f-legal').value.trim();
+    if (!name) { err('请填写公司名称'); return false; }
+    if (!code) { err('请填写统一社会信用代码'); return false; }
+    if (!/^[0-9A-Z]{18}$/.test(code)) { err('统一社会信用代码须为 18 位数字或大写字母'); return false; }
+    var dup = COMPANIES.some(function (c) { return c.code === code && c.id !== editId; });
+    if (dup) { err('信用代码 ' + code + ' 已存在，请检查是否重复'); return false; }
+    if (editId) {
+      var c = findById(editId);
+      c.name = name; c.code = code; c.legal = legal;
+      c.currency = $('f-currency').value; c.founded = $('f-date').value;
+      closeForm();
+      render();
+      renderBanner();
+      toast('账套「' + name + '」已更新');
+    } else {
+      var init = document.querySelector('input[name="init"]:checked').value;
+      var nu = {
+        id: 'n' + Date.now(), name: name, code: code, legal: legal || '待补充',
+        currency: $('f-currency').value, founded: $('f-date').value,
+        lastBackup: '—', size: '0.0 MB', status: 'enabled', current: false,
+        dbFile: 'forgefin_company_' + (COMPANIES.length + 1) + '.db',
+        addr: '待补充', phone: '待补充', vouchers: init === 'copy' ? 0 : 0, subjects: init === 'copy' ? 86 : 40, contacts: 0
+      };
+      COMPANIES.push(nu);
+      closeForm();
+      render();
+      toast('账套「' + name + '」已创建' + (init === 'copy' ? '（已复制现有科目表）' : '（空账套）'));
+    }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  $('card-grid').addEventListener('click', function (e) {
+    var card = e.target.closest('.c-card');
+    if (!card) return;
+    var c = findById(card.dataset.id);
+    var opBtn = e.target.closest('[data-op]');
+    if (opBtn) {
+      e.stopPropagation();
+      var op = opBtn.dataset.op;
+      if (op === 'more') {
+        var menu = opBtn.parentElement.querySelector('.c-more-menu');
+        var wasOpen = menu.classList.contains('open');
+        document.querySelectorAll('.c-more-menu.open').forEach(function (m) { m.classList.remove('open'); m.parentElement.querySelector('[data-op="more"]').setAttribute('aria-expanded', 'false'); });
+        if (!wasOpen) { menu.classList.add('open'); opBtn.setAttribute('aria-expanded', 'true'); }
+        return;
+      }
+      if (op === 'switch') {
+        openConfirm({
+          action: 'switch', target: c, danger: false,
+          title: '切换账套',
+          impact: [
+            ['当前账套', esc(currentCompany().name), false],
+            ['目标账套', esc(c.name), false],
+            ['影响', '切换后页面数据全部切换', false]
+          ],
+          note: '将从「' + currentCompany().name + '」切换到「' + c.name + '」。当前未保存的编辑将丢失，各账套数据相互隔离，不受影响。',
+          okLabel: '确认切换'
+        });
+      } else if (op === 'edit') { openForm(c); }
+      else if (op === 'backup') { toast('已为「' + c.name + '」执行备份 · ' + c.dbFile + '（演示）'); }
+      else if (op === 'archive') {
+        openConfirm({
+          action: 'archive', target: c, danger: true,
+          title: '归档账套',
+          impact: [['账套', esc(c.name), false], ['数据文件', esc(c.dbFile), true]],
+          note: '归档后该账套移入归档列表，默认视图不再展示，历史数据保留。',
+          okLabel: '确认归档'
+        });
+      } else if (op === 'disable') {
+        openConfirm({
+          action: 'disable', target: c, danger: true,
+          title: '停用账套',
+          impact: [['账套', esc(c.name), false], ['数据文件', esc(c.dbFile), true]],
+          note: '停用后该账套不可再切换进入，已有数据保留。', reason: true, okLabel: '确认停用'
+        });
+      } else if (op === 'enable') {
+        c.status = 'enabled';
+        closeAllMenus();
+        render();
+        toast('账套「' + c.name + '」已启用');
+      }
+      return;
+    }
+    openDrawer(card.dataset.id);
+  });
+  $('card-grid').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var card = e.target.closest('.c-card');
+    if (card) { e.preventDefault(); openDrawer(card.dataset.id); }
+  });
+
+  function closeAllMenus() {
+    document.querySelectorAll('.c-more-menu.open').forEach(function (m) { m.classList.remove('open'); m.parentElement.querySelector('[data-op="more"]').setAttribute('aria-expanded', 'false'); });
+  }
+
+  $('m-ok').addEventListener('click', function () {
+    if (action === 'switch') doSwitch();
+    else if (action === 'disable') doDisable();
+    else if (action === 'archive') {
+      var name = actionTarget.name;
+      closeConfirm();
+      closeDrawer();
+      toast('账套「' + name + '」已归档（演示）');
+    }
+  });
+  $('m-cancel').addEventListener('click', closeConfirm);
+  $('m-reason').addEventListener('input', function () { this.classList.remove('input-error'); $('m-reason-err').classList.remove('show'); });
+
+  $('q').addEventListener('input', function () { state.q = this.value.trim(); render(); });
+  $('f-status').addEventListener('change', function () { state.status = this.value; render(); });
+  $('new-btn').addEventListener('click', function () { openForm(null); });
+  $('empty-new-btn').addEventListener('click', function () { openForm(null); });
+  $('import-btn').addEventListener('click', function () { toast('请选择账套文件导入（演示）'); });
+  $('refresh-btn').addEventListener('click', function () { render(); renderBanner(); toast('账套列表已刷新 · 共 ' + COMPANIES.length + ' 个'); });
+
+  $('d-close').addEventListener('click', closeDrawer);
+  $('d-edit').addEventListener('click', function () { var c = findById(state.selectedId); if (c) openForm(c); });
+  $('d-backup').addEventListener('click', function () { var c = findById(state.selectedId); if (c) toast('已为「' + c.name + '」执行备份（演示）'); });
+  $('d-disable').addEventListener('click', function () {
+    var c = findById(state.selectedId);
+    if (!c) return;
+    if (c.status === 'enabled') {
+      if (c.current) { toast('当前账套不可停用，请先切换到其他账套'); return; }
+      openConfirm({
+        action: 'disable', target: c, danger: true,
+        title: '停用账套',
+        impact: [['账套', esc(c.name), false], ['数据文件', esc(c.dbFile), true]],
+        note: '停用后该账套不可再切换进入，已有数据保留。', reason: true, okLabel: '确认停用'
+      });
+    } else {
+      c.status = 'enabled';
+      closeDrawer();
+      render();
+      toast('账套「' + c.name + '」已启用');
+    }
+  });
+
+  $('f-close').addEventListener('click', closeForm);
+  $('f-cancel').addEventListener('click', closeForm);
+  $('f-save').addEventListener('click', saveForm);
+  scrim.addEventListener('click', function () { closeDrawer(); closeForm(); closeConfirm(); closeAllMenus(); });
+
+  $('theme-btn').addEventListener('click', function () {
+    var dark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', dark);
+    $('theme-label').textContent = dark ? '浅色' : '深色';
+    try { localStorage.setItem('ff-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (actionModal.classList.contains('open')) closeConfirm();
+      else if (formModal.classList.contains('open')) closeForm();
+      else if (drawer.classList.contains('open')) closeDrawer();
+      closeAllMenus();
+    }
+    var tag = document.activeElement.tagName;
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') { e.preventDefault(); $('q').focus(); }
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.c-more')) closeAllMenus();
+  });
+
+  var stored = null;
+  try { stored = localStorage.getItem('ff-theme'); } catch (e) {}
+  if (stored === 'dark') { document.documentElement.classList.add('dark'); $('theme-label').textContent = '浅色'; }
+
+  render();
+  renderBanner();
+})();
+</script>
+<script src="grid-stats.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>审计日志 · ForgeFin</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+.ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.nav-item.sub { padding: 5px 16px 5px 32px; font-size: 12.5px; }
+.nav-item.sub svg { width: 13px; height: 13px; }
+.nav-group-title { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 16px 3px; font-size: 11px; letter-spacing: .04em; color: var(--color-sidebar-muted); }
+.nav-group-title .chev { width: 11px; height: 11px; }
+.nav-count { margin-left: auto; font-size: 10.5px; color: var(--color-sidebar-muted); }
+.nav-split { height: 1px; margin: 6px 12px; background: var(--color-sidebar-hover); }
+.btn .ico { width: 14px; height: 14px; }
+.theme-toggle .i-sun { display: none; }
+html.dark .theme-toggle .i-sun { display: block; }
+html.dark .theme-toggle .i-moon { display: none; }
+
+/* 工具栏 */
+.toolbar { gap: 8px; }
+.search { position: relative; display: flex; align-items: center; }
+.search .ico { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--color-tertiary); pointer-events: none; }
+.search .input { width: 180px; min-width: 0; padding-left: 28px; }
+.date-range { display: flex; align-items: center; gap: 6px; }
+.date-range .input { width: 128px; min-width: 0; font-family: var(--mono); font-size: 12.5px; padding: 0 8px; }
+.date-sep { font-size: 12px; color: var(--color-tertiary); }
+.toolbar .select { min-width: 116px; max-width: 150px; }
+
+/* 筛选说明条 */
+.log-note { align-items: center; gap: 8px; padding: 7px 12px; flex: 0 0 auto; }
+.log-note > .ico { width: 15px; height: 15px; color: var(--color-info); flex: 0 0 auto; }
+.log-note .ln-body { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.log-note .ln-title { font-size: 13px; font-weight: 600; }
+.log-note .ln-text { font-size: 12px; color: var(--color-secondary); }
+
+/* KPI */
+.kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpi-diff .kpi-value { color: var(--color-danger); }
+
+/* 主表 */
+.audit-table { table-layout: fixed; min-width: 1320px; }
+.audit-table thead th { padding: 7px 10px; }
+.audit-table tbody td { height: 30px; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.audit-table tbody tr { cursor: pointer; }
+.audit-table .mono-sm { font-family: var(--mono); font-size: 11.5px; color: var(--color-secondary); }
+.audit-table td.time { font-family: var(--mono); font-size: 12px; }
+.audit-table td.summary { color: var(--color-secondary); }
+.audit-table tr.row-fail .summary { color: var(--color-primary); }
+.ops-link { border: 0; background: none; padding: 0; font-size: 12.5px; color: var(--color-brand-active); cursor: pointer; }
+.ops-link:hover { text-decoration: underline; }
+
+/* 抽屉 */
+.drawer { width: 480px; }
+.drawer-head .mono { margin-left: auto; font-size: 11.5px; color: var(--color-tertiary); }
+.drawer-body { gap: 14px; }
+.d-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--color-secondary); }
+.d-title::before { content: ""; width: 2px; height: 11px; border-radius: 1px; background: var(--color-brand); }
+.d-sec { display: flex; flex-direction: column; gap: 8px; }
+.kv2 { grid-template-columns: 82px 1fr; font-size: 12.5px; gap: 7px 10px; }
+.kv2 dd { margin: 0; }
+.kv2 dd.mono { font-family: var(--mono); font-size: 12px; }
+.d-hint { margin: 0; font-size: 12.5px; color: var(--color-secondary); }
+.d-summary { padding: 10px 12px; font-size: 12.5px; line-height: 1.6; color: var(--color-primary); background: var(--color-surface-alt); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }
+
+/* 变更前后对照 */
+.diff { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.diff-col { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; min-width: 0; }
+.dc-head { font-size: 11.5px; padding: 5px 8px; background: var(--color-surface-alt); color: var(--color-tertiary); border-bottom: 1px solid var(--color-border); }
+.dc-body { padding: 8px 10px; font-size: 12.5px; line-height: 1.55; min-height: 38px; color: var(--color-tertiary); overflow-wrap: anywhere; }
+.diff-col.after .dc-body { color: var(--color-success); }
+.diff-col.after .dc-head { color: var(--color-success); }
+.d-reason { padding: 10px 12px; font-size: 12.5px; line-height: 1.6; color: var(--color-danger); background: var(--color-danger-soft); border-left: 3px solid var(--color-danger); border-radius: var(--radius-sm); }
+.link-row { display: flex; align-items: center; gap: 8px; }
+.link-row a { font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
+.link-row a .ico { width: 13px; height: 13px; }
+
+.toast { position: fixed; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--color-primary); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--transition-fast), transform var(--transition-fast); z-index: 60; }
+.toast.show { opacity: 1; transform: none; }
+.toast .ico { width: 14px; height: 14px; color: var(--color-brand); }
+html.dark .ops-link, html.dark .toast .ico { color: var(--color-brand-hover); }
+.empty-row { height: 96px; text-align: center; color: var(--color-tertiary); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.5l5.5 4.7V13a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5z"/><path d="M6.3 13.5V9.4h3.4v4.1"/></symbol>
+<symbol id="i-ledger" viewBox="0 0 16 16"><path d="M3.2 2.6h8.3a1.3 1.3 0 0 1 1.3 1.3v9.5H4.5a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M3.2 11.3a1.3 1.3 0 0 1 1.3-1.3h8.3"/></symbol>
+<symbol id="i-report" viewBox="0 0 16 16"><path d="M2.5 13.5h11"/><path d="M4.7 11V7.4M8 11V4.4M11.3 11V8.8"/></symbol>
+<symbol id="i-receive" viewBox="0 0 16 16"><path d="M8 2.8v6.6M5.4 6.8 8 9.4l2.6-2.6"/><path d="M2.8 11.6v1.6h10.4v-1.6"/></symbol>
+<symbol id="i-pay" viewBox="0 0 16 16"><path d="M8 13.2V6.6M5.4 9.2 8 6.6l2.6 2.6"/><path d="M2.8 4.4V2.8h10.4v1.6"/></symbol>
+<symbol id="i-asset" viewBox="0 0 16 16"><path d="M2.6 5.4 8 2.6l5.4 2.8v5.2L8 13.4l-5.4-2.8z"/><path d="M2.6 5.4 8 8.2l5.4-2.8M8 8.2v5.2"/></symbol>
+<symbol id="i-cashier" viewBox="0 0 16 16"><path d="M2.6 5.4h10.8v7.2H2.6z"/><path d="M2.6 5.4 11 2.8v2.6"/><path d="M10.6 9h2.8"/></symbol>
+<symbol id="i-budget" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6V8h5.4"/></symbol>
+<symbol id="i-tax" viewBox="0 0 16 16"><path d="M12 4 4 12"/><circle cx="4.8" cy="4.8" r="1.5"/><circle cx="11.2" cy="11.2" r="1.5"/></symbol>
+<symbol id="i-import" viewBox="0 0 16 16"><path d="M8 10.4V2.8M5.4 5.4 8 2.8l2.6 2.6"/><path d="M2.8 10.2v3h10.4v-3"/></symbol>
+<symbol id="i-recon" viewBox="0 0 16 16"><path d="M2.8 6h9.4L9.8 3.6"/><path d="M13.2 10H3.8l2.4 2.4"/></symbol>
+<symbol id="i-audit" viewBox="0 0 16 16"><path d="M2.8 3.4h7.4M2.8 7h5.4M2.8 10.6h3.6"/><path d="M9.6 11.2l1.7 1.7 2.9-3.3"/></symbol>
+<symbol id="i-bank" viewBox="0 0 16 16"><path d="M2.6 6.4 8 3l5.4 3.4"/><path d="M4.2 6.9v5M8 6.9v5M11.8 6.9v5M2.6 13.2h10.8"/></symbol>
+<symbol id="i-order" viewBox="0 0 16 16"><path d="M4 2.8h8v10.4l-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M6 6.2h4M6 9h4"/></symbol>
+<symbol id="i-store" viewBox="0 0 16 16"><path d="M3 6.6h10V13H3z"/><path d="M2.8 6.6 3.9 3h8.2l1.1 3.6M6.4 9.6h3.2"/></symbol>
+<symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.8 3.4h10.4v7.2H7.6L4.2 13.2v-2.6H2.8z"/></symbol>
+<symbol id="i-sum" viewBox="0 0 16 16"><rect x="2.6" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="9" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="2.6" y="9" width="4.4" height="4.4" rx=".8"/><rect x="9" y="9" width="4.4" height="4.4" rx=".8"/></symbol>
+<symbol id="i-book" viewBox="0 0 16 16"><rect x="2.6" y="3" width="10.8" height="4" rx="1"/><rect x="2.6" y="9" width="10.8" height="4" rx="1"/></symbol>
+<symbol id="i-set" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.6v1.8M8 11.6v1.8M2.6 8h1.8M11.6 8h1.8M4.2 4.2l1.3 1.3M10.5 10.5l1.3 1.3M11.8 4.2l-1.3 1.3M5.5 10.5l-1.3 1.3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.6 6.4 8 9.8l3.4-3.4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 16 16"><path d="M12.8 8a4.8 4.8 0 1 1-1.4-3.4"/><path d="M13 2.6v3.2h-3.2"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9.4 4.4 13 8l-3.6 3.6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.8 13.6 13H2.4z"/><path d="M8 6.6v3.2M8 11.6v.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.2 8.4 6.4 11.6 12.8 4.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.2" cy="7.2" r="4.4"/><path d="M10.6 10.6 13.6 13.6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.8 4.2h10.4L9.2 8.8v4.4l-2.4-1.4V8.8z"/></symbol>
+<symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.8v7M5.4 7.2 8 9.8l2.6-2.6"/><path d="M2.8 12.4h10.4"/></symbol>
+<symbol id="i-close" viewBox="0 0 16 16"><path d="M4.4 4.4 11.6 11.6M11.6 4.4 4.4 11.6"/></symbol>
+<symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></symbol>
+<symbol id="i-moon" viewBox="0 0 16 16"><path d="M12.6 9.6A5.2 5.2 0 0 1 6.4 3.4 5.4 5.4 0 1 0 12.6 9.6z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-check-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V9"/><path d="M19 21V3"/></symbol>
+<symbol id="i-eye" viewBox="0 0 16 16"><path d="M2 8s2.6-3.6 6-3.6S14 8 14 8s-2.6 3.6-6 3.6S2 8 2 8z"/><circle cx="8" cy="8" r="1.6"/></symbol>
+<symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 4.6V8l2.4 1.4"/></symbol>
+<symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2.6 13 4.4v3.4c0 3-2.1 4.9-5 5.8-2.9-.9-5-2.8-5-5.8V4.4z"/><path d="M6 8.2l1.4 1.4L10.2 6.6"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sidebar" data-od-id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div class="brand-name">ForgeFin</div>
+      <span class="brand-sub">示例账套</span>
+    </div>
+    <nav class="nav scrollbar-thin" aria-label="主导航">
+      <a class="nav-item" href="index.html"><svg><use href="#i-home"/></svg>首页</a>
+      <div class="nav-group-title" data-nav-group="ledger"><svg class="chev"><use href="#i-chev"/></svg>总账<span class="nav-count">10</span></div>
+      <a class="nav-item sub" href="voucher-management.html"><svg><use href="#i-file"/></svg>凭证管理</a>
+      <a class="nav-item sub" href="voucher-entry.html"><svg><use href="#i-file-plus"/></svg>凭证录入</a>
+      <a class="nav-item sub" href="voucher-audit.html"><svg><use href="#i-check-square"/></svg>凭证审核</a>
+      <a class="nav-item sub" href="voucher-query.html"><svg><use href="#i-search"/></svg>凭证查询</a>
+      <a class="nav-item sub" href="chart-of-accounts.html"><svg><use href="#i-scale"/></svg>会计科目</a>
+      <a class="nav-item sub" href="contacts.html"><svg><use href="#i-users"/></svg>客户/供应商</a>
+      <a class="nav-item sub" href="account-balance.html"><svg><use href="#i-scale"/></svg>科目余额</a>
+      <a class="nav-item sub" href="detailed-ledger.html"><svg><use href="#i-list"/></svg>明细账</a>
+      <a class="nav-item sub" href="general-ledger.html"><svg><use href="#i-book-open"/></svg>总账</a>
+      <a class="nav-item sub" href="trial-balance.html"><svg><use href="#i-bar-chart"/></svg>试算平衡表</a>
+      <a class="nav-item" href="report-center.html"><svg><use href="#i-report"/></svg>报表中心</a>
+      <a class="nav-item" href="accounts-receivable.html"><svg><use href="#i-receive"/></svg>应收管理</a>
+      <a class="nav-item" href="accounts-payable.html"><svg><use href="#i-pay"/></svg>应付管理</a>
+      <a class="nav-item" href="fixed-assets.html"><svg><use href="#i-asset"/></svg>固定资产</a>
+      <a class="nav-item" href="cashier.html"><svg><use href="#i-cashier"/></svg>出纳管理</a>
+      <a class="nav-item" href="budget.html"><svg><use href="#i-budget"/></svg>预算管理</a>
+      <a class="nav-item" href="tax.html"><svg><use href="#i-tax"/></svg>税务管理</a>
+      <div class="nav-group-title" data-nav-group="raw"><svg class="chev"><use href="#i-chev"/></svg>原始凭证<span class="nav-count">8</span></div>
+      <a class="nav-item sub" href="import-center.html"><svg><use href="#i-import"/></svg>导入中心</a>
+      <a class="nav-item sub" href="reconciliation.html"><svg><use href="#i-recon"/></svg>对账中心<span class="nav-badge">6</span></a>
+      <a class="nav-item sub active" href="audit-log.html" aria-current="page"><svg><use href="#i-audit"/></svg>审计日志</a>
+      <a class="nav-item sub" href="bank-flow.html"><svg><use href="#i-bank"/></svg>银行流水</a>
+      <a class="nav-item sub" href="order-flow.html"><svg><use href="#i-order"/></svg>订单流水</a>
+      <a class="nav-item sub" href="store-collection.html"><svg><use href="#i-store"/></svg>店面收款</a>
+      <a class="nav-item sub" href="chat-records.html"><svg><use href="#i-chat"/></svg>聊天记录</a>
+      <a class="nav-item sub" href="data-summary.html"><svg><use href="#i-sum"/></svg>数据汇总</a>
+      <div class="nav-split"></div>
+      <a class="nav-item" href="company-management.html"><svg><use href="#i-book"/></svg>账套管理</a>
+      <a class="nav-item" href="settings.html"><svg><use href="#i-set"/></svg>系统设置</a>
+    </nav>
+    <div class="nav-foot"><span class="dot"></span>账套正常 · 2026 年度</div>
+  </aside>
+
+  <div class="main">
+    <header class="header" data-od-id="header">
+      <div class="crumb">
+        <span class="crumb-group">原始凭证</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current">审计日志</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn theme-toggle" id="theme-btn" data-od-id="theme-toggle" aria-label="切换浅色或深色主题">
+          <svg class="ico i-sun"><use href="#i-sun"/></svg>
+          <svg class="ico i-moon"><use href="#i-moon"/></svg>
+          <span id="theme-label">深色</span>
+        </button>
+        <button class="btn btn-icon" id="refresh-btn" title="刷新" aria-label="刷新"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="banner log-note" data-od-id="log-note">
+        <svg class="ico"><use href="#i-shield"/></svg>
+        <div class="ln-body">
+          <span class="ln-title">日志只追加不可修改</span>
+          <span class="ln-text">操作日志永久留痕，不可编辑、不可删除，系统保留 180 天后按策略归档。</span>
+        </div>
+      </div>
+
+      <div class="toolbar" data-od-id="toolbar">
+        <div class="date-range">
+          <input class="input" id="d-from" type="date" value="2026-10-01" aria-label="时间起">
+          <span class="date-sep">至</span>
+          <input class="input" id="d-to" type="date" value="2026-10-31" aria-label="时间止">
+        </div>
+        <select class="select" id="f-type" aria-label="操作类型">
+          <option value="">全部操作类型</option>
+          <option value="import">导入</option>
+          <option value="confirm_balance">确认余额</option>
+          <option value="audit">审核</option>
+          <option value="void">作废</option>
+          <option value="recon">对账</option>
+          <option value="summarize">生成汇总</option>
+          <option value="login">登录</option>
+        </select>
+        <select class="select" id="f-op" aria-label="操作人">
+          <option value="">全部操作人</option>
+          <option value="张*">张*</option>
+          <option value="王*">王*</option>
+        </select>
+        <select class="select" id="f-obj" aria-label="对象类型">
+          <option value="">全部对象类型</option>
+          <option value="银行流水">银行流水</option>
+          <option value="订单流水">订单流水</option>
+          <option value="店面收款">店面收款</option>
+          <option value="凭证">凭证</option>
+          <option value="对账结果">对账结果</option>
+        </select>
+        <div class="search">
+          <svg class="ico"><use href="#i-search"/></svg>
+          <input class="input" id="q" type="search" placeholder="对象标识 / 摘要关键字" aria-label="关键字搜索">
+        </div>
+        <div class="toolbar-spacer"></div>
+        <button class="btn" id="export-btn" data-od-id="export-excel"><svg class="ico"><use href="#i-download"/></svg>导出 Excel</button>
+        <button class="btn btn-primary" id="query-btn" data-od-id="query"><svg class="ico"><use href="#i-search"/></svg><span>查询</span></button>
+      </div>
+
+      <div class="kpi-strip" data-od-id="kpi-strip">
+        <div class="kpi"><div class="kpi-label">日志条数</div><div class="kpi-value" id="k-count">0</div><div class="kpi-sub">2026-10-01 至 2026-10-31</div></div>
+        <div class="kpi"><div class="kpi-label">涉及操作人</div><div class="kpi-value" id="k-ops">0</div><div class="kpi-sub" id="k-ops-sub">—</div></div>
+        <div class="kpi kpi-diff"><div class="kpi-label">危险操作数</div><div class="kpi-value" id="k-danger">0</div><div class="kpi-sub" id="k-danger-sub">作废 / 删除</div></div>
+        <div class="kpi"><div class="kpi-label">最近一次操作时间</div><div class="kpi-value" id="k-last" style="font-size:16px;padding-top:4px">—</div><div class="kpi-sub" id="k-last-sub">—</div></div>
+      </div>
+
+      <div class="table-wrap scrollbar-thin" data-od-id="audit-log-table">
+        <table class="data-table audit-table">
+          <colgroup>
+            <col style="width:150px"><col style="width:64px"><col style="width:88px"><col style="width:86px">
+            <col style="width:130px"><col><col style="width:104px"><col style="width:58px">
+            <col style="width:58px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>时间</th><th>操作人</th><th>操作类型</th><th>对象类型</th>
+              <th>对象标识</th><th>动作摘要</th><th>来源 IP / 终端</th><th>结果</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <div class="status-bar" data-od-id="page-footer">
+        <div class="footer-stats"><span class="footer-hint">选中单元格或拖拽框选区域，页脚显示合计 / 平均 / 数量 / 最大 / 最小</span></div>
+        <div class="footer-right">
+          <span class="footer-total">共 <b id="hit-count">0</b> 条日志 · 当前筛选 <b id="shown-count">0</b> 条</span>
+          <div class="pager"><span>一次性完整展示 · 不分页</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" aria-hidden="true" data-od-id="detail-drawer">
+  <div class="drawer-head">
+    <h2 id="d-title">日志详情</h2>
+    <span class="mono" id="d-no"></span>
+    <button class="btn btn-icon btn-ghost" id="d-close" aria-label="关闭详情"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body scrollbar-thin" id="d-body"></div>
+  <div class="drawer-foot">
+    <button class="btn" id="d-close2">关闭</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="ico"><use href="#i-check"/></svg><span id="toast-text"></span></div>
+
+<script>
+(function () {
+  var DATA = [
+    {id:1,  t:'2026-10-31 14:23:07', op:'张*', type:'audit',          objType:'凭证',     objId:'记-2026-1031-0046',  summary:'审核通过凭证 记-2026-1031-0046，借贷合计 128,400.00 元', src:'本机', ok:true,  before:'待审核', after:'已审核', reason:'', link:'#'},
+    {id:2,  t:'2026-10-31 11:42:15', op:'王*', type:'confirm_balance', objType:'银行流水', objId:'BT-20261031-03',     summary:'确认批次 BT-20261031-03 余额，共 26 条，差额 0.00 元', src:'本机', ok:true,  before:'待确认', after:'已确认', reason:'', link:'bank-flow.html'},
+    {id:3,  t:'2026-10-31 10:18:52', op:'张*', type:'import',         objType:'银行流水', objId:'BT-20261031-03',     summary:'导入银行流水 bank_20261031.tsv，成功 26 条、失败 0 条', src:'192.168.1.24', ok:true, before:'—', after:'已入库 26 条', reason:'', link:'bank-flow.html'},
+    {id:4,  t:'2026-10-31 09:05:33', op:'王*', type:'login',          objType:'—',        objId:'—',                 summary:'登录系统（Web 端），账号校验通过', src:'本机', ok:true,  before:null, after:null, reason:'', link:''},
+    {id:5,  t:'2026-10-30 16:47:20', op:'张*', type:'summarize',      objType:'店面收款', objId:'HZ-20261030',        summary:'生成店面收款汇总 HZ-20261030，覆盖 14 笔、合计 96,540.00 元', src:'本机', ok:true, before:'未汇总', after:'已生成汇总', reason:'', link:'store-collection.html'},
+    {id:6,  t:'2026-10-30 15:22:08', op:'王*', type:'void',           objType:'店面收款', objId:'SK20261030007',      summary:'作废收款单 SK20261030007（金额 950.00 元）', src:'本机', ok:true, before:'已确认', after:'已作废', reason:'重复登记', link:'store-collection.html'},
+    {id:7,  t:'2026-10-30 14:10:41', op:'王*', type:'audit',          objType:'店面收款', objId:'SK20261030009',      summary:'审核通过收款单 SK20261030009，金额 8,200.00 元', src:'本机', ok:true, before:'待审核', after:'已确认', reason:'', link:'store-collection.html'},
+    {id:8,  t:'2026-10-30 11:33:19', op:'张*', type:'recon',          objType:'对账结果', objId:'RC-20261030',        summary:'完成对账 RC-20261030，三方勾稽差异 3 条、合计 1,260.50 元', src:'本机', ok:true, before:'未对账', after:'已对账（差异 3 条）', reason:'差异 1,260.50 元转待处理清单', link:'reconciliation.html'},
+    {id:9,  t:'2026-10-29 17:52:46', op:'王*', type:'import',         objType:'订单流水', objId:'BT-20261029-08',     summary:'导入订单流水 412 条，成功 410 条、失败 2 条', src:'192.168.1.24', ok:true, before:'—', after:'已入库 410 条', reason:'', link:'order-flow.html'},
+    {id:10, t:'2026-10-29 09:40:12', op:'张*', type:'login',          objType:'—',        objId:'—',                 summary:'登录失败：验证码错误（连续 2 次）', src:'移动端', ok:false, before:null, after:null, reason:'', link:''},
+    {id:11, t:'2026-10-28 16:03:58', op:'王*', type:'audit',          objType:'凭证',     objId:'记-2026-1028-0039',  summary:'审核失败：凭证借贷不平，借 12,000.00 ≠ 贷 11,970.00', src:'本机', ok:false, before:'待审核', after:'待审核（审核未通过）', reason:'', link:'#'},
+    {id:12, t:'2026-10-28 15:41:26', op:'张*', type:'summarize',      objType:'对账结果', objId:'HZ-20261028',        summary:'生成对账汇总 HZ-20261028，已匹配 38 条、合计 412,800.00 元', src:'本机', ok:true, before:'未汇总', after:'已生成汇总', reason:'', link:'reconciliation.html'},
+    {id:13, t:'2026-10-27 13:58:04', op:'王*', type:'confirm_balance', objType:'银行流水', objId:'BT-20261027-01',     summary:'确认批次 BT-20261027-01 余额，共 18 条，差额 0.00 元', src:'本机', ok:true, before:'待确认', after:'已确认', reason:'', link:'bank-flow.html'},
+    {id:14, t:'2026-10-26 18:22:41', op:'张*', type:'void',           objType:'凭证',     objId:'记-2026-1026-0031',  summary:'作废凭证 记-2026-1026-0031（金额 5,600.00 元）', src:'本机', ok:true, before:'已审核', after:'已作废', reason:'科目挂错重做', link:'#'},
+    {id:15, t:'2026-10-25 10:06:19', op:'王*', type:'import',         objType:'店面收款', objId:'BT-20261025-05',     summary:'导入店面收款 9 条，成功 9 条、失败 0 条', src:'本机', ok:true, before:'—', after:'已入库 9 条', reason:'', link:'store-collection.html'},
+    {id:16, t:'2026-10-23 16:48:55', op:'张*', type:'recon',          objType:'对账结果', objId:'RC-20261023',        summary:'完成对账 RC-20261023，差异 1 条、合计 30.00 元（手续费尾差）', src:'本机', ok:true, before:'未对账', after:'已对账（差异 1 条）', reason:'手续费尾差 30.00 元已忽略', link:'reconciliation.html'},
+    {id:17, t:'2026-10-21 09:30:12', op:'王*', type:'login',          objType:'—',        objId:'—',                 summary:'登录系统（Web 端），账号校验通过', src:'本机', ok:true, before:null, after:null, reason:'', link:''},
+    {id:18, t:'2026-10-18 14:15:38', op:'张*', type:'audit',          objType:'凭证',     objId:'记-2026-1018-0022',  summary:'审核通过凭证 记-2026-1018-0022，借贷合计 8,200.00 元', src:'本机', ok:true, before:'待审核', after:'已审核', reason:'', link:'#'},
+    {id:19, t:'2026-10-12 11:27:03', op:'王*', type:'import',         objType:'银行流水', objId:'BT-20261012-02',     summary:'导入银行流水 bank_20261012.tsv，成功 33 条、失败 0 条', src:'192.168.1.24', ok:true, before:'—', after:'已入库 33 条', reason:'', link:'bank-flow.html'},
+    {id:20, t:'2026-10-08 17:40:29', op:'张*', type:'summarize',      objType:'银行流水', objId:'HZ-20261008',        summary:'生成银行流水汇总 HZ-20261008，覆盖 64 条、合计 1,203,540.00 元', src:'本机', ok:true, before:'未汇总', after:'已生成汇总', reason:'', link:'bank-flow.html'},
+    {id:21, t:'2026-10-05 09:12:44', op:'王*', type:'login',          objType:'—',        objId:'—',                 summary:'登录失败：密码错误（锁定前 1 次）', src:'本机', ok:false, before:null, after:null, reason:'', link:''},
+    {id:22, t:'2026-10-01 10:00:00', op:'张*', type:'confirm_balance', objType:'银行流水', objId:'BT-20261001-01',     summary:'确认批次 BT-20261001-01 余额，共 21 条，差额 0.00 元', src:'本机', ok:true, before:'待确认', after:'已确认', reason:'', link:'bank-flow.html'}
+  ];
+  var TYPE = {import:'导入', confirm_balance:'确认余额', audit:'审核', void:'作废', recon:'对账', summarize:'生成汇总', login:'登录'};
+  var TYPE_TAG = {import:'tag-brand', confirm_balance:'tag-pending', audit:'tag-success', void:'tag-danger', recon:'tag-posted', summarize:'tag-posted', login:'tag-draft'};
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  var tEl = $('toast'), tTx = $('toast-text'), tTimer;
+  function toast(m) { tTx.textContent = m; tEl.classList.add('show'); clearTimeout(tTimer); tTimer = setTimeout(function () { tEl.classList.remove('show'); }, 2600); }
+  function fvals() { return {q:$('q').value.trim().toLowerCase(), from:$('d-from').value, to:$('d-to').value, type:$('f-type').value, op:$('f-op').value, obj:$('f-obj').value}; }
+  function pass(r,f) {
+    var day = r.t.slice(0,10);
+    return (!f.q || (r.objId + r.summary).toLowerCase().indexOf(f.q) > -1)
+      && (!f.from || day >= f.from) && (!f.to || day <= f.to)
+      && (!f.type || r.type === f.type) && (!f.op || r.op === f.op)
+      && (!f.obj || r.objType === f.obj);
+  }
+  function rows() { var f = fvals(); return DATA.slice().sort(function (a,b) { return a.t < b.t ? 1 : -1; }).filter(function (r) { return pass(r,f); }); }
+  function render() {
+    var list = rows();
+    $('rows').innerHTML = list.map(function (r) {
+      var objType = r.objType === '—' ? '<span class="text-disabled">—</span>' : r.objType;
+      var objId = r.objId === '—' ? '<span class="text-disabled">—</span>' : '<span class="mono-sm">' + esc(r.objId) + '</span>';
+      var res = r.ok ? '<span class="tag tag-plain tag-success">成功</span>' : '<span class="tag tag-plain tag-danger">失败</span>';
+      return '<tr tabindex="0" data-id="' + r.id + '"' + (r.ok ? '' : ' class="row-danger"') + '>' +
+        '<td class="time">' + r.t + '</td>' +
+        '<td>' + esc(r.op) + '</td>' +
+        '<td><span class="tag tag-plain ' + TYPE_TAG[r.type] + '">' + TYPE[r.type] + '</span></td>' +
+        '<td>' + objType + '</td>' +
+        '<td>' + objId + '</td>' +
+        '<td class="summary" title="' + esc(r.summary) + '">' + esc(r.summary) + '</td>' +
+        '<td class="mono-sm">' + esc(r.src) + '</td>' +
+        '<td>' + res + '</td>' +
+        '<td><button class="ops-link" type="button">详情</button></td></tr>';
+    }).join('') || '<tr><td colspan="9" class="empty-row">无匹配日志 · 调整时间区间或操作类型。</td></tr>';
+    $('shown-count').textContent = list.length;
+    $('hit-count').textContent = DATA.length;
+    var ops = {};
+    var danger = 0, last = null;
+    DATA.forEach(function (r) {
+      ops[r.op] = true;
+      if (r.type === 'void') danger++;
+      if (!last || r.t > last.t) last = r;
+    });
+    var opNames = Object.keys(ops).join(' / ');
+    $('k-count').textContent = DATA.length;
+    $('k-ops').textContent = Object.keys(ops).length;
+    $('k-ops-sub').textContent = opNames;
+    $('k-danger').textContent = danger;
+    $('k-danger-sub').textContent = '作废 ' + danger + ' 条 · 删除 0 条';
+    $('k-last').textContent = last.t;
+    $('k-last-sub').textContent = TYPE[last.type] + ' · ' + (last.objType === '—' ? '系统登录' : last.objId);
+  }
+
+  var scrim = $('scrim'), drawer = $('drawer'), cur = null;
+  function openDrawer(id) {
+    var r = DATA.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    cur = r;
+    $('d-no').textContent = r.t;
+    var diff = (r.before != null || r.after != null)
+      ? '<div class="diff"><div class="diff-col before"><div class="dc-head">变更前</div><div class="dc-body">' + esc(r.before || '—') + '</div></div>' +
+        '<div class="diff-col after"><div class="dc-head">变更后</div><div class="dc-body">' + esc(r.after || '—') + '</div></div></div>'
+      : '<p class="d-hint">该操作无字段变更（登录 / 会话类记录）。</p>';
+    var reason = r.reason ? '<div class="d-sec"><div class="d-title">原因填写</div><div class="d-reason">' + esc(r.reason) + '</div></div>' : '';
+    var link = r.link
+      ? '<div class="d-sec"><div class="d-title">关联单据</div><div class="link-row"><a href="' + r.link + '" target="_blank"><svg class="ico"><use href="#i-arrow"/></svg>前往 ' + esc(r.objType) + ' · ' + esc(r.objId) + '</a></div></div>'
+      : '';
+    var res = r.ok ? '<span class="tag tag-plain tag-success">成功</span>' : '<span class="tag tag-plain tag-danger">失败</span>';
+    $('d-body').innerHTML =
+      '<div class="d-sec"><div class="d-title">基本信息</div><dl class="kv kv2">' +
+      '<dt>操作人</dt><dd>' + esc(r.op) + '</dd>' +
+      '<dt>操作时间</dt><dd class="mono">' + r.t + '</dd>' +
+      '<dt>来源</dt><dd class="mono">' + esc(r.src) + '</dd>' +
+      '<dt>结果</dt><dd>' + res + '</dd></dl></div>' +
+      '<div class="d-sec"><div class="d-title">操作对象</div><dl class="kv kv2">' +
+      '<dt>操作类型</dt><dd><span class="tag tag-plain ' + TYPE_TAG[r.type] + '">' + TYPE[r.type] + '</span></dd>' +
+      '<dt>对象类型</dt><dd>' + (r.objType === '—' ? '—' : esc(r.objType)) + '</dd>' +
+      '<dt>对象标识</dt><dd class="mono">' + (r.objId === '—' ? '—' : esc(r.objId)) + '</dd></dl></div>' +
+      '<div class="d-sec"><div class="d-title">动作摘要</div><div class="d-summary">' + esc(r.summary) + '</div></div>' +
+      '<div class="d-sec"><div class="d-title">变更前后对照</div>' + diff + '</div>' +
+      reason + link;
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden','false');
+    scrim.classList.add('open');
+    $('d-close').focus();
+  }
+  function closeDrawer() {
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden','true');
+    scrim.classList.remove('open');
+  }
+  $('rows').addEventListener('click', function (e) { var tr = e.target.closest('tr'); if (tr) openDrawer(parseInt(tr.getAttribute('data-id'))); });
+  $('rows').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var tr = e.target.closest('tr');
+    if (tr) { e.preventDefault(); openDrawer(parseInt(tr.getAttribute('data-id'))); }
+  });
+  $('d-close').addEventListener('click', closeDrawer);
+  $('d-close2').addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', closeDrawer);
+  $('query-btn').addEventListener('click', function () { render(); toast('已按当前条件查询 · 命中 ' + rows().length + ' 条日志'); });
+  $('export-btn').addEventListener('click', function () { toast('已导出 ' + rows().length + ' 条日志 · audit_log_20261001-1031.xlsx'); });
+  $('refresh-btn').addEventListener('click', function () { render(); toast('日志已刷新 · 共 ' + DATA.length + ' 条'); });
+  $('theme-btn').addEventListener('click', function () {
+    var dark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', dark);
+    $('theme-label').textContent = dark ? '浅色' : '深色';
+    try { localStorage.setItem('ff-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+  ['q','d-from','d-to','f-type','f-op','f-obj'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); render(); } });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeDrawer();
+    var tag = document.activeElement.tagName;
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'SELECT') { e.preventDefault(); $('q').focus(); }
+  });
+
+  var stored = null;
+  try { stored = localStorage.getItem('ff-theme'); } catch (e) {}
+  if (stored === 'dark') { document.documentElement.classList.add('dark'); $('theme-label').textContent = '浅色'; }
+  render();
+})();
+</script>
+<script src="grid-stats.js" defer></script>
+</body>
+</html>

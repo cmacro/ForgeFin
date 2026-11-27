@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聊天记录 · ForgeFin</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+.ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.nav-item.sub { padding: 5px 16px 5px 32px; font-size: 12.5px; }
+.nav-item.sub svg { width: 13px; height: 13px; }
+.nav-group-title { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 16px 3px; font-size: 11px; letter-spacing: .04em; color: var(--color-sidebar-muted); }
+.nav-group-title .chev { width: 11px; height: 11px; }
+.nav-count { margin-left: auto; font-size: 10.5px; color: var(--color-sidebar-muted); }
+.nav-split { height: 1px; margin: 6px 12px; background: var(--color-sidebar-hover); }
+.btn .ico { width: 14px; height: 14px; }
+.theme-toggle .i-sun { display: none; }
+html.dark .theme-toggle .i-sun { display: block; }
+html.dark .theme-toggle .i-moon { display: none; }
+
+/* 工具栏 */
+.toolbar { gap: 8px; }
+.search { position: relative; display: flex; align-items: center; }
+.search .ico { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--color-tertiary); pointer-events: none; }
+.search .input { width: 176px; min-width: 0; padding-left: 28px; }
+.date-range { display: flex; align-items: center; gap: 6px; }
+.date-range .input { width: 126px; min-width: 0; font-family: var(--mono); font-size: 12.5px; padding: 0 8px; }
+.date-sep { font-size: 12px; color: var(--color-tertiary); }
+.toolbar .select { min-width: 118px; max-width: 150px; }
+
+/* 三栏 */
+.chat-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr) 360px;
+  gap: 12px;
+}
+.col { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; }
+.col-head { flex: 0 0 auto; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--color-border); }
+.col-head h2 { font-size: 13.5px; font-weight: 600; margin: 0; }
+.col-head .count { margin-left: auto; font-size: 12px; color: var(--color-tertiary); font-variant-numeric: tabular-nums; }
+.col-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+/* 左栏会话列表 */
+.conv-list { padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.conv {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 10px; border: 1px solid transparent; border-radius: var(--radius-md);
+  cursor: pointer; transition: background var(--transition-fast);
+}
+.conv:hover { background: var(--color-surface-hover); }
+.conv.active { background: var(--color-brand-soft); border-color: var(--color-brand); }
+.conv-avatar {
+  width: 32px; height: 32px; flex: 0 0 auto; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px; font-weight: 600; color: #fff;
+}
+.av-brand { background: var(--color-brand); }
+.av-success { background: var(--color-success); }
+.av-warning { background: var(--color-warning); }
+.av-info { background: var(--color-info); }
+.av-danger { background: var(--color-danger); }
+.conv-meta { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.conv-name { font-size: 13px; font-weight: 600; color: var(--color-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.conv-name .src { font-size: 10.5px; font-weight: 400; color: var(--color-tertiary); }
+.conv-last { font-size: 12px; color: var(--color-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-right { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.conv-time { font-size: 11px; color: var(--color-tertiary); white-space: nowrap; }
+.conv-badge {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--color-warning-soft); color: var(--color-warning);
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* 中栏消息流 */
+.msg-list { padding: 12px 14px; display: flex; flex-direction: column; gap: 14px; }
+.msg { display: flex; gap: 10px; max-width: 100%; }
+.msg-avatar {
+  width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff;
+}
+.msg-avatar.av-brand { background: var(--color-brand); }
+.msg-avatar.av-success { background: var(--color-success); }
+.msg-avatar.av-warning { background: var(--color-warning); }
+.msg-avatar.av-info { background: var(--color-info); }
+.msg-avatar.av-danger { background: var(--color-danger); }
+.msg-main { min-width: 0; max-width: 86%; display: flex; flex-direction: column; gap: 3px; }
+.msg-head { display: flex; align-items: center; gap: 8px; }
+.msg-sender { font-size: 12.5px; font-weight: 600; color: var(--color-primary); }
+.msg-time { font-size: 11px; color: var(--color-tertiary); }
+.msg-bubble {
+  padding: 8px 11px; font-size: 13px; line-height: 1.6; color: var(--color-primary);
+  background: var(--color-surface-alt); border: 1px solid var(--color-border-light); border-radius: var(--radius-md);
+  cursor: pointer; transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.msg-bubble:hover { background: var(--color-surface-hover); }
+.msg-bubble.selected { background: var(--color-brand-soft); border-color: var(--color-brand); }
+.msg-bubble .amt { font-family: var(--mono); font-weight: 600; color: var(--color-brand); }
+.msg-bubble .docno { font-family: var(--mono); color: var(--color-secondary); }
+.msg-extract-row {
+  margin-top: 4px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+}
+.msg-extract {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.msg-tag {
+  display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 8px;
+  border-radius: 999px; font-size: 11.5px; line-height: 1; white-space: nowrap;
+}
+.msg-tag.done { background: var(--color-approved-soft); color: var(--color-approved); }
+.msg-tag.pending { background: var(--color-pending-soft); color: var(--color-pending); }
+.msg-tag.ignored { background: var(--color-draft-soft); color: var(--color-draft); }
+.msg-attach { margin-top: 6px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-sm); }
+.msg-attach .thumb { width: 30px; height: 30px; flex: 0 0 auto; border-radius: var(--radius-sm); background: var(--color-surface-alt); border: 1px solid var(--color-border); display: grid; place-items: center; }
+.msg-attach .thumb svg { width: 15px; height: 15px; color: var(--color-tertiary); }
+.msg-attach .aname { font-size: 11.5px; color: var(--color-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg-attach .asize { margin-left: auto; font-size: 11px; color: var(--color-tertiary); }
+
+/* 右栏提取结果 */
+.extract-body { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.extract-confidence { display: flex; align-items: center; gap: 8px; }
+.conf-badge { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-approved); }
+.conf-bar { flex: 1 1 auto; height: 6px; border-radius: 999px; background: var(--color-surface-active); overflow: hidden; }
+.conf-bar > span { display: block; height: 100%; background: var(--color-success); border-radius: 999px; }
+.extract-fields { display: flex; flex-direction: column; gap: 10px; }
+.extract-fields .field label { font-size: 12px; }
+.extract-fields .field input { width: 100%; }
+.extract-fields .field input.money-input { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.extract-hint { font-size: 12px; color: var(--color-tertiary); line-height: 1.55; }
+.extract-foot { display: flex; flex-direction: column; gap: 8px; }
+.draft-preview { padding: 10px 12px; font-size: 12px; line-height: 1.6; color: var(--color-secondary); background: var(--color-surface-alt); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }
+.draft-preview b { color: var(--color-primary); font-weight: 600; }
+
+/* 空态 */
+.col-empty {
+  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 30px; color: var(--color-tertiary); text-align: center;
+}
+.col-empty .ico { width: 30px; height: 30px; color: var(--color-disabled); }
+.col-empty .et { font-size: 13.5px; font-weight: 600; color: var(--color-secondary); }
+.col-empty .ed { font-size: 12.5px; }
+
+/* 二次确认弹窗 */
+.modal-sm { display: none; width: 460px; max-height: none; }
+.modal-sm.open { display: flex; }
+.m-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 0; font-size: 14px; font-weight: 600; }
+.m-head .ico { color: var(--color-brand); }
+.m-body { padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.m-impact { display: grid; grid-template-columns: 74px 1fr; gap: 7px 10px; padding: 10px 12px; font-size: 12.5px; background: var(--color-brand-soft); border-left: 3px solid var(--color-brand); border-radius: var(--radius-sm); }
+.m-impact dt { color: var(--color-secondary); }
+.m-impact dd { margin: 0; color: var(--color-primary); }
+.m-impact dd.mono { font-family: var(--mono); font-size: 12px; }
+.m-note { margin: 0; font-size: 12px; color: var(--color-tertiary); line-height: 1.55; }
+.m-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 14px; }
+
+.toast { position: fixed; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); font-size: 12.5px; color: var(--color-primary); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity var(--transition-fast), transform var(--transition-fast); z-index: 60; }
+.toast.show { opacity: 1; transform: none; }
+.toast .ico { width: 14px; height: 14px; color: var(--color-brand); }
+html.dark .ops-link, html.dark .toast .ico { color: var(--color-brand-hover); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.5l5.5 4.7V13a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5z"/><path d="M6.3 13.5V9.4h3.4v4.1"/></symbol>
+<symbol id="i-ledger" viewBox="0 0 16 16"><path d="M3.2 2.6h8.3a1.3 1.3 0 0 1 1.3 1.3v9.5H4.5a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M3.2 11.3a1.3 1.3 0 0 1 1.3-1.3h8.3"/></symbol>
+<symbol id="i-report" viewBox="0 0 16 16"><path d="M2.5 13.5h11"/><path d="M4.7 11V7.4M8 11V4.4M11.3 11V8.8"/></symbol>
+<symbol id="i-receive" viewBox="0 0 16 16"><path d="M8 2.8v6.6M5.4 6.8 8 9.4l2.6-2.6"/><path d="M2.8 11.6v1.6h10.4v-1.6"/></symbol>
+<symbol id="i-pay" viewBox="0 0 16 16"><path d="M8 13.2V6.6M5.4 9.2 8 6.6l2.6 2.6"/><path d="M2.8 4.4V2.8h10.4v1.6"/></symbol>
+<symbol id="i-asset" viewBox="0 0 16 16"><path d="M2.6 5.4 8 2.6l5.4 2.8v5.2L8 13.4l-5.4-2.8z"/><path d="M2.6 5.4 8 8.2l5.4-2.8M8 8.2v5.2"/></symbol>
+<symbol id="i-cashier" viewBox="0 0 16 16"><path d="M2.6 5.4h10.8v7.2H2.6z"/><path d="M2.6 5.4 11 2.8v2.6"/><path d="M10.6 9h2.8"/></symbol>
+<symbol id="i-budget" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6V8h5.4"/></symbol>
+<symbol id="i-tax" viewBox="0 0 16 16"><path d="M12 4 4 12"/><circle cx="4.8" cy="4.8" r="1.5"/><circle cx="11.2" cy="11.2" r="1.5"/></symbol>
+<symbol id="i-import" viewBox="0 0 16 16"><path d="M8 10.4V2.8M5.4 5.4 8 2.8l2.6 2.6"/><path d="M2.8 10.2v3h10.4v-3"/></symbol>
+<symbol id="i-recon" viewBox="0 0 16 16"><path d="M2.8 6h9.4L9.8 3.6"/><path d="M13.2 10H3.8l2.4 2.4"/></symbol>
+<symbol id="i-audit" viewBox="0 0 16 16"><path d="M2.8 3.4h7.4M2.8 7h5.4M2.8 10.6h3.6"/><path d="M9.6 11.2l1.7 1.7 2.9-3.3"/></symbol>
+<symbol id="i-bank" viewBox="0 0 16 16"><path d="M2.6 6.4 8 3l5.4 3.4"/><path d="M4.2 6.9v5M8 6.9v5M11.8 6.9v5M2.6 13.2h10.8"/></symbol>
+<symbol id="i-order" viewBox="0 0 16 16"><path d="M4 2.8h8v10.4l-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M6 6.2h4M6 9h4"/></symbol>
+<symbol id="i-store" viewBox="0 0 16 16"><path d="M3 6.6h10V13H3z"/><path d="M2.8 6.6 3.9 3h8.2l1.1 3.6M6.4 9.6h3.2"/></symbol>
+<symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.8 3.4h10.4v7.2H7.6L4.2 13.2v-2.6H2.8z"/></symbol>
+<symbol id="i-sum" viewBox="0 0 16 16"><rect x="2.6" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="9" y="2.6" width="4.4" height="4.4" rx=".8"/><rect x="2.6" y="9" width="4.4" height="4.4" rx=".8"/><rect x="9" y="9" width="4.4" height="4.4" rx=".8"/></symbol>
+<symbol id="i-book" viewBox="0 0 16 16"><rect x="2.6" y="3" width="10.8" height="4" rx="1"/><rect x="2.6" y="9" width="10.8" height="4" rx="1"/></symbol>
+<symbol id="i-set" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.6v1.8M8 11.6v1.8M2.6 8h1.8M11.6 8h1.8M4.2 4.2l1.3 1.3M10.5 10.5l1.3 1.3M11.8 4.2l-1.3 1.3M5.5 10.5l-1.3 1.3"/></symbol>
+<symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.6 6.4 8 9.8l3.4-3.4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 16 16"><path d="M12.8 8a4.8 4.8 0 1 1-1.4-3.4"/><path d="M13 2.6v3.2h-3.2"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9.4 4.4 13 8l-3.6 3.6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.8 13.6 13H2.4z"/><path d="M8 6.6v3.2M8 11.6v.01"/></symbol>
+<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.2 8.4 6.4 11.6 12.8 4.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 16 16"><circle cx="7.2" cy="7.2" r="4.4"/><path d="M10.6 10.6 13.6 13.6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 16 16"><path d="M2.8 4.2h10.4L9.2 8.8v4.4l-2.4-1.4V8.8z"/></symbol>
+<symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.8v7M5.4 7.2 8 9.8l2.6-2.6"/><path d="M2.8 12.4h10.4"/></symbol>
+<symbol id="i-close" viewBox="0 0 16 16"><path d="M4.4 4.4 11.6 11.6M11.6 4.4 4.4 11.6"/></symbol>
+<symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></symbol>
+<symbol id="i-moon" viewBox="0 0 16 16"><path d="M12.6 9.6A5.2 5.2 0 0 1 6.4 3.4 5.4 5.4 0 1 0 12.6 9.6z"/></symbol>
+<symbol id="i-file" viewBox="0 0 16 16"><path d="M9 2.6H4.6a1.2 1.2 0 0 0-1.2 1.2v8.4a1.2 1.2 0 0 0 1.2 1.2h6.8a1.2 1.2 0 0 0 1.2-1.2V5.8z"/><path d="M9 2.6v3.2h3.2M6.4 9.2h3.2M6.4 11.4h3.2"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-check-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+<symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V9"/><path d="M19 21V3"/></symbol>
+<symbol id="i-sync" viewBox="0 0 16 16"><path d="M12.8 8a4.8 4.8 0 1 1-1.4-3.4"/><path d="M13 2.6v3.2h-3.2"/></symbol>
+<symbol id="i-batch" viewBox="0 0 16 16"><path d="M3.2 3.4h9.6M3.2 8h9.6M3.2 12.6h6.4"/><path d="M12.6 10.4l1.5 1.5 2-2.6"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 16 16"><path d="M2 8s2.6-3.6 6-3.6S14 8 14 8s-2.6 3.6-6 3.6S2 8 2 8z"/><path d="M4 4l8 8"/></symbol>
+<symbol id="i-paperclip" viewBox="0 0 16 16"><path d="M9.5 3.2 4.2 8.5a2.4 2.4 0 0 0 3.4 3.4l5.3-5.3a3.6 3.6 0 0 0-5.1-5.1L3.5 6.1a4.8 4.8 0 0 0 6.8 6.8l3.4-3.4"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sidebar" data-od-id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div class="brand-name">ForgeFin</div>
+      <span class="brand-sub">示例账套</span>
+    </div>
+    <nav class="nav scrollbar-thin" aria-label="主导航">
+      <a class="nav-item" href="index.html"><svg><use href="#i-home"/></svg>首页</a>
+      <div class="nav-group-title" data-nav-group="ledger"><svg class="chev"><use href="#i-chev"/></svg>总账<span class="nav-count">10</span></div>
+      <a class="nav-item sub" href="voucher-management.html"><svg><use href="#i-file"/></svg>凭证管理</a>
+      <a class="nav-item sub" href="voucher-entry.html"><svg><use href="#i-file-plus"/></svg>凭证录入</a>
+      <a class="nav-item sub" href="voucher-audit.html"><svg><use href="#i-check-square"/></svg>凭证审核</a>
+      <a class="nav-item sub" href="voucher-query.html"><svg><use href="#i-search"/></svg>凭证查询</a>
+      <a class="nav-item sub" href="chart-of-accounts.html"><svg><use href="#i-scale"/></svg>会计科目</a>
+      <a class="nav-item sub" href="contacts.html"><svg><use href="#i-users"/></svg>客户/供应商</a>
+      <a class="nav-item sub" href="account-balance.html"><svg><use href="#i-scale"/></svg>科目余额</a>
+      <a class="nav-item sub" href="detailed-ledger.html"><svg><use href="#i-list"/></svg>明细账</a>
+      <a class="nav-item sub" href="general-ledger.html"><svg><use href="#i-book-open"/></svg>总账</a>
+      <a class="nav-item sub" href="trial-balance.html"><svg><use href="#i-bar-chart"/></svg>试算平衡表</a>
+      <a class="nav-item" href="report-center.html"><svg><use href="#i-report"/></svg>报表中心</a>
+      <a class="nav-item" href="accounts-receivable.html"><svg><use href="#i-receive"/></svg>应收管理</a>
+      <a class="nav-item" href="accounts-payable.html"><svg><use href="#i-pay"/></svg>应付管理</a>
+      <a class="nav-item" href="fixed-assets.html"><svg><use href="#i-asset"/></svg>固定资产</a>
+      <a class="nav-item" href="cashier.html"><svg><use href="#i-cashier"/></svg>出纳管理</a>
+      <a class="nav-item" href="budget.html"><svg><use href="#i-budget"/></svg>预算管理</a>
+      <a class="nav-item" href="tax.html"><svg><use href="#i-tax"/></svg>税务管理</a>
+      <div class="nav-group-title" data-nav-group="raw"><svg class="chev"><use href="#i-chev"/></svg>原始凭证<span class="nav-count">8</span></div>
+      <a class="nav-item sub" href="import-center.html"><svg><use href="#i-import"/></svg>导入中心</a>
+      <a class="nav-item sub" href="reconciliation.html"><svg><use href="#i-recon"/></svg>对账中心<span class="nav-badge">6</span></a>
+      <a class="nav-item sub" href="audit-log.html"><svg><use href="#i-audit"/></svg>审计日志</a>
+      <a class="nav-item sub" href="bank-flow.html"><svg><use href="#i-bank"/></svg>银行流水</a>
+      <a class="nav-item sub" href="order-flow.html"><svg><use href="#i-order"/></svg>订单流水</a>
+      <a class="nav-item sub" href="store-collection.html"><svg><use href="#i-store"/></svg>店面收款</a>
+      <a class="nav-item sub active" href="chat-records.html" aria-current="page"><svg><use href="#i-chat"/></svg>聊天记录</a>
+      <a class="nav-item sub" href="data-summary.html"><svg><use href="#i-sum"/></svg>数据汇总</a>
+      <div class="nav-split"></div>
+      <a class="nav-item" href="company-management.html"><svg><use href="#i-book"/></svg>账套管理</a>
+      <a class="nav-item" href="settings.html"><svg><use href="#i-set"/></svg>系统设置</a>
+    </nav>
+    <div class="nav-foot"><span class="dot"></span>账套正常 · 2026 年度</div>
+  </aside>
+
+  <div class="main">
+    <header class="header" data-od-id="header">
+      <div class="crumb">
+        <span class="crumb-group">原始凭证</span>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current">聊天记录</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn theme-toggle" id="theme-btn" data-od-id="theme-toggle" aria-label="切换浅色或深色主题">
+          <svg class="ico i-sun"><use href="#i-sun"/></svg>
+          <svg class="ico i-moon"><use href="#i-moon"/></svg>
+          <span id="theme-label">深色</span>
+        </button>
+        <button class="btn btn-icon" id="refresh-btn" title="刷新" aria-label="刷新"><svg class="ico"><use href="#i-refresh"/></svg></button>
+        <button class="btn btn-primary" id="sync-btn" data-od-id="sync-chat"><svg class="ico"><use href="#i-sync"/></svg><span>同步聊天记录</span></button>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="toolbar" data-od-id="toolbar">
+        <div class="date-range">
+          <input class="input" id="d-from" type="date" value="2026-10-01" aria-label="日期起">
+          <span class="date-sep">至</span>
+          <input class="input" id="d-to" type="date" value="2026-10-31" aria-label="日期止">
+        </div>
+        <select class="select" id="f-src" aria-label="会话来源">
+          <option value="">全部来源</option>
+          <option value="微信群">微信群</option>
+          <option value="企业微信">企业微信</option>
+          <option value="个人微信">个人微信</option>
+        </select>
+        <select class="select" id="f-attach" aria-label="是否有附件">
+          <option value="">附件不限</option>
+          <option value="1">有附件</option>
+          <option value="0">无附件</option>
+        </select>
+        <select class="select" id="f-status" aria-label="处理状态">
+          <option value="">全部状态</option>
+          <option value="pending">待提取</option>
+          <option value="extracted">已提取</option>
+          <option value="ignored">已忽略</option>
+        </select>
+        <div class="search">
+          <svg class="ico"><use href="#i-search"/></svg>
+          <input class="input" id="q" type="search" placeholder="群名称 / 消息关键字" aria-label="关键字搜索">
+        </div>
+        <div class="toolbar-spacer"></div>
+        <button class="btn" id="export-btn" data-od-id="export"><svg class="ico"><use href="#i-download"/></svg>导出</button>
+        <button class="btn" id="batch-btn" data-od-id="batch-extract"><svg class="ico"><use href="#i-batch"/></svg>批量提取</button>
+      </div>
+
+      <div class="chat-grid" data-od-id="chat-grid">
+        <section class="col" data-od-id="conversation-list">
+          <div class="col-head"><h2>会话列表</h2><span class="count" id="conv-count"></span></div>
+          <div class="col-body scrollbar-thin"><div class="conv-list" id="conv-list"></div></div>
+        </section>
+
+        <section class="col" data-od-id="message-stream">
+          <div class="col-head"><h2 id="msg-title">消息流</h2><span class="count" id="msg-count"></span></div>
+          <div class="col-body scrollbar-thin" id="msg-body"></div>
+        </section>
+
+        <section class="col" data-od-id="extract-panel">
+          <div class="col-head"><h2>提取结果</h2><span class="count" id="extract-count"></span></div>
+          <div class="col-body scrollbar-thin" id="extract-body"></div>
+        </section>
+      </div>
+
+      <div class="status-bar" data-od-id="page-footer">
+        <div class="footer-stats"><span class="footer-hint">从聊天上报中提取原始凭证 · 选中消息可生成店面收款草稿</span></div>
+        <div class="footer-right">
+          <span class="footer-total">共 <b id="hit-count">0</b> 个会话 · 待提取 <b id="pending-count">0</b> 条消息</span>
+          <div class="pager"><span>一次性完整展示 · 不分页</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="modal modal-sm" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="m-title" aria-hidden="true" data-od-id="confirm-modal">
+  <div class="m-head"><svg class="ico"><use href="#i-file-plus"/></svg><span id="m-title">生成店面收款草稿</span></div>
+  <div class="m-body">
+    <dl class="m-impact">
+      <dt>收款日期</dt><dd class="mono" id="m-date"></dd>
+      <dt>金额</dt><dd class="mono" id="m-amt"></dd>
+      <dt>客户</dt><dd id="m-party"></dd>
+      <dt>收据号</dt><dd class="mono" id="m-no"></dd>
+    </dl>
+    <p class="m-note">确认后将在「店面收款」生成一条草稿单据，编号 <b id="m-draft-no"></b>；消息状态将标记为「已提取」，并写入审计日志。</p>
+  </div>
+  <div class="m-foot">
+    <button class="btn" id="m-cancel">取消</button>
+    <button class="btn btn-primary" id="m-ok">生成草稿</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><svg class="ico"><use href="#i-check"/></svg><span id="toast-text"></span></div>
+
+<script>
+(function () {
+  var AVATARS = {a:'av-brand', b:'av-success', c:'av-warning', d:'av-info', e:'av-danger'};
+  var CONVS = [
+    {id:1, name:'门店收款-杭州', src:'微信群',   avatar:'a', last:'今天现金收 3,280.00，收据 20261031-07', time:'10:42', pend:3,
+      msgs:[
+        {id:101, who:'张*', at:'2026-10-31 09:12', av:'a', text:'门店开门，今日现金账本已开，记得逐笔登记。', st:null, attach:null},
+        {id:102, who:'张*', at:'2026-10-31 10:02', av:'a', text:'今天现金收 <span class="amt">3,280.00</span>，收据 <span class="docno">20261031-07</span>，客户陈女士。', st:'pending', attach:null,
+         extract:{date:'2026-10-31', amt:'3280.00', party:'陈*', no:'20261031-07', method:'cash', memo:'门店现金收款', conf:92}},
+        {id:103, who:'王*', at:'2026-10-31 10:05', av:'b', text:'收到，我登记进店面收款。', st:null, attach:null},
+        {id:104, who:'张*', at:'2026-10-31 10:20', av:'a', text:'微信码收 <span class="amt">8,200.00</span>，订单尾款，客户李老板，单号 <span class="docno">20261031-08</span>。', st:'pending', attach:null,
+         extract:{date:'2026-10-31', amt:'8200.00', party:'李*', no:'20261031-08', method:'personal', memo:'客户扫码支付尾款', conf:88}},
+        {id:105, who:'王*', at:'2026-10-31 10:22', av:'b', text:'扫码截图发群里。', st:null, attach:null},
+        {id:106, who:'张*', at:'2026-10-31 10:23', av:'a', text:'[图片]', st:'pending', attach:{name:'微信收款截图.jpg', size:'156 KB'},
+         extract:{date:'2026-10-31', amt:'8200.00', party:'李*', no:'20261031-08', method:'personal', memo:'客户扫码支付尾款（截图）', conf:95}},
+        {id:107, who:'张*', at:'2026-10-31 10:42', av:'a', text:'对公到账 <span class="amt">15,000.00</span>，示例科技预付款，收据 <span class="docno">20261031-09</span>。', st:'pending', attach:null,
+         extract:{date:'2026-10-31', amt:'15000.00', party:'示例科技有限公司', no:'20261031-09', method:'public', memo:'对公订货预付款', conf:90}}
+      ]},
+    {id:2, name:'供应商对账群', src:'企业微信', avatar:'c', last:'本月应付 22,800.00，对公转账已付', time:'10:18', pend:2,
+      msgs:[
+        {id:201, who:'王*', at:'2026-10-30 15:30', av:'b', text:'本月货款对账，请发往来清单。', st:null, attach:null},
+        {id:202, who:'张*', at:'2026-10-30 15:48', av:'a', text:'本月应付 <span class="amt">22,800.00</span>，示例商贸对公转账已付，付款单 <span class="docno">20261030-12</span>。', st:'extracted', attach:null,
+         extract:{date:'2026-10-30', amt:'22800.00', party:'示例商贸有限公司', no:'20261030-12', method:'public', memo:'月度货款对公入账', conf:91}},
+        {id:203, who:'王*', at:'2026-10-30 15:50', av:'b', text:'已提取生成应付付款草稿。', st:null, attach:null},
+        {id:204, who:'张*', at:'2026-10-31 10:18', av:'a', text:'尾款 <span class="amt">4,320.00</span> 支付宝补付，收据 <span class="docno">20261031-10</span>。', st:'pending', attach:null,
+         extract:{date:'2026-10-31', amt:'4320.00', party:'孙*', no:'20261031-10', method:'personal', memo:'支付宝收货款', conf:86}},
+        {id:205, who:'王*', at:'2026-10-31 10:20', av:'b', text:'收到。', st:null, attach:null}
+      ]},
+    {id:3, name:'门店收款-上海', src:'微信群',   avatar:'d', last:'微信收 2,100.00，单号 20261031-06', time:'10:05', pend:2,
+      msgs:[
+        {id:301, who:'王*', at:'2026-10-31 09:40', av:'b', text:'早班现金已开账。', st:null, attach:null},
+        {id:302, who:'张*', at:'2026-10-31 09:52', av:'a', text:'现金 <span class="amt">950.00</span>，零钱收讫，收据 <span class="docno">20261031-05</span>，客户赵先生。', st:'pending', attach:null,
+         extract:{date:'2026-10-31', amt:'950.00', party:'赵*', no:'20261031-05', method:'cash', memo:'门店零星收款', conf:89}},
+        {id:303, who:'王*', at:'2026-10-31 09:55', av:'b', text:'好，收到。', st:null, attach:null},
+        {id:304, who:'张*', at:'2026-10-31 10:01', av:'a', text:'微信收 <span class="amt">2,100.00</span>，收据 <span class="docno">20261031-06</span>，客户周女士。', st:'pending', attach:null,
+         extract:{date:'2026-10-31', amt:'2100.00', party:'周*', no:'20261031-06', method:'personal', memo:'现金回款', conf:90}},
+        {id:305, who:'王*', at:'2026-10-31 10:05', av:'b', text:'收到，已登记进店面收款。', st:null, attach:null}
+      ]},
+    {id:4, name:'财务内部通知', src:'企业微信', avatar:'e', last:'报表参数记得选含未审核凭证', time:'昨天', pend:0,
+      msgs:[
+        {id:401, who:'张*', at:'2026-10-30 18:00', av:'a', text:'提醒：本月凭证审核截止今晚 24 点，请及时处理。', st:null, attach:null},
+        {id:402, who:'王*', at:'2026-10-30 18:05', av:'b', text:'收到，已处理完毕。', st:null, attach:null},
+        {id:403, who:'张*', at:'2026-10-30 18:12', av:'a', text:'本月银行流水已全部确认余额。', st:null, attach:null},
+        {id:404, who:'王*', at:'2026-10-30 18:20', av:'b', text:'好，明天出资产负债表。', st:null, attach:null},
+        {id:405, who:'张*', at:'2026-10-30 18:25', av:'a', text:'报表参数记得勾选「包含未审核凭证」。', st:null, attach:null}
+      ]},
+    {id:5, name:'门店收款-南京', src:'个人微信', avatar:'c', last:'（暂无消息）', time:'10-28', pend:0,
+      msgs:[]}
+  ];
+  var SRC = {微信群:'tag-brand', 企业微信:'tag-posted', 个人微信:'tag-draft'};
+  var $ = function (id) { return document.getElementById(id); };
+  function money(n) { return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function avatarColor(k) { return AVATARS[k] || 'av-brand'; }
+  var tEl = $('toast'), tTx = $('toast-text'), tTimer;
+  function toast(m) { tTx.textContent = m; tEl.classList.add('show'); clearTimeout(tTimer); tTimer = setTimeout(function () { tEl.classList.remove('show'); }, 2600); }
+
+  var curConvId = 1, curMsgId = null;
+  function curConv() { return CONVS.filter(function (c) { return c.id === curConvId; })[0] || CONVS[0]; }
+  function firstPending(conv) { return conv.msgs.filter(function (m) { return m.st === 'pending'; })[0]; }
+
+  function renderConvs() {
+    var f = { q:$('q').value.trim().toLowerCase(), src:$('f-src').value, attach:$('f-attach').value, st:$('f-status').value, from:$('d-from').value, to:$('d-to').value };
+    var anyFilter = !!(f.q || f.src || f.attach || f.st || f.from || f.to);
+    var list = CONVS.filter(function (c) {
+      var msgs = c.msgs.filter(function (m) {
+        var d = m.at.slice(0,10);
+        var dayOk = (!f.from || d >= f.from) && (!f.to || d <= f.to);
+        var kwOk = !f.q || (m.text + m.who).toLowerCase().indexOf(f.q) > -1 || c.name.toLowerCase().indexOf(f.q) > -1;
+        var stOk = !f.st || m.st === f.st;
+        var attachOk = !f.attach || (f.attach === '1' ? !!m.attach : !m.attach);
+        return dayOk && kwOk && stOk && attachOk;
+      });
+      if (!anyFilter) return true;
+      if (f.src && c.src !== f.src) return false;
+      return msgs.length > 0;
+    });
+    $('conv-list').innerHTML = list.map(function (c) {
+      var pend = c.msgs.filter(function (m) { return m.st === 'pending'; }).length;
+      var last = c.msgs.length ? c.msgs[c.msgs.length - 1].text.replace(/<[^>]+>/g, '') : '（暂无消息）';
+      return '<div class="conv' + (c.id === curConvId ? ' active' : '') + '" tabindex="0" role="button" data-id="' + c.id + '">' +
+        '<div class="conv-avatar ' + avatarColor(c.avatar) + '">' + esc(c.name.charAt(0)) + '</div>' +
+        '<div class="conv-meta"><div class="conv-name"><span>' + esc(c.name) + '</span><span class="src">' + c.src + '</span></div>' +
+        '<div class="conv-last">' + esc(last) + '</div></div>' +
+        '<div class="conv-right"><span class="conv-time">' + c.time + '</span>' +
+        (pend > 0 ? '<span class="conv-badge">' + pend + '</span>' : '') + '</div></div>';
+    }).join('') || '<div class="col-empty"><svg class="ico"><use href="#i-search"/></svg><div class="et">无匹配会话</div><div class="ed">调整日期区间、来源或关键字后重试。</div></div>';
+    $('conv-count').textContent = list.length + ' 个';
+    var totalPend = 0;
+    CONVS.forEach(function (c) { totalPend += c.msgs.filter(function (m) { return m.st === 'pending'; }).length; });
+    $('pending-count').textContent = totalPend;
+    $('hit-count').textContent = CONVS.length;
+  }
+
+  function renderMsgs() {
+    var conv = curConv();
+    $('msg-title').textContent = conv.name;
+    if (!conv.msgs.length) {
+      $('msg-body').innerHTML = '<div class="col-empty"><svg class="ico"><use href="#i-chat"/></svg><div class="et">该会话暂无可提取的消息</div><div class="ed">同步最新聊天记录后再试。</div></div>';
+      $('msg-count').textContent = '0 条';
+    } else {
+      $('msg-body').innerHTML = '<div class="msg-list">' + conv.msgs.map(function (m) {
+        var tag = m.st === 'extracted'
+          ? '<span class="msg-tag done"><svg class="ico" style="width:11px;height:11px"><use href="#i-check"/></svg>已提取</span>'
+          : (m.st === 'pending' ? '<span class="msg-tag pending">待提取</span>' : (m.st === 'ignored' ? '<span class="msg-tag ignored">已忽略</span>' : ''));
+        var attach = m.attach
+          ? '<div class="msg-attach"><div class="thumb"><svg><use href="#i-paperclip"/></svg></div><span class="aname">' + esc(m.attach.name) + '</span><span class="asize">' + esc(m.attach.size) + '</span></div>'
+          : '';
+        var extractLine = m.extract ? '<div class="msg-extract">' + tag + '</div>' : tag;
+        return '<div class="msg" data-id="' + m.id + '">' +
+          '<div class="msg-avatar ' + avatarColor(m.av) + '">' + esc(m.who.charAt(0)) + '</div>' +
+          '<div class="msg-main"><div class="msg-head"><span class="msg-sender">' + esc(m.who) + '</span><span class="msg-time">' + m.at + '</span></div>' +
+          '<div class="msg-bubble' + (m.id === curMsgId ? ' selected' : '') + '" data-id="' + m.id + '">' + m.text + '</div>' +
+          (m.attach || m.st ? '<div class="msg-extract-row">' + attach + (m.st ? extractLine : '') + '</div>' : '') +
+          '</div></div>';
+      }).join('') + '</div>';
+      $('msg-count').textContent = conv.msgs.length + ' 条';
+    }
+    if (!curMsgId || !conv.msgs.some(function (m) { return m.id === curMsgId && m.extract; })) {
+      var p = firstPending(conv);
+      curMsgId = p ? p.id : null;
+    }
+    renderExtract();
+  }
+
+  function renderExtract() {
+    var conv = curConv();
+    var m = conv.msgs.filter(function (x) { return x.id === curMsgId; })[0];
+    if (!m || !m.extract) {
+      $('extract-body').innerHTML = '<div class="col-empty"><svg class="ico"><use href="#i-file"/></svg><div class="et">暂无可提取内容</div><div class="ed">选中一条含金额与单号的消息后，这里会显示解析出的字段。</div></div>';
+      $('extract-count').textContent = '';
+      return;
+    }
+    var e = m.extract;
+    $('extract-count').textContent = '消息 #' + m.id;
+    $('extract-body').innerHTML =
+      '<div class="extract-confidence"><span class="conf-badge">置信度 ' + e.conf + '%</span>' +
+      '<div class="conf-bar"><span style="width:' + e.conf + '%"></span></div></div>' +
+      '<div class="extract-fields">' +
+      '<div class="field"><label class="label" for="e-date">收款日期</label><input class="input" id="e-date" type="date" value="' + e.date + '"></div>' +
+      '<div class="field"><label class="label" for="e-amt">金额</label><input class="input money-input" id="e-amt" inputmode="decimal" value="' + money(e.amt) + '"></div>' +
+      '<div class="field"><label class="label" for="e-party">客户</label><input class="input" id="e-party" value="' + esc(e.party) + '"></div>' +
+      '<div class="field"><label class="label" for="e-no">收据号</label><input class="input" id="e-no" value="' + esc(e.no) + '"></div>' +
+      '<div class="field"><label class="label" for="e-method">收款方式</label>' +
+      '<select class="select" id="e-method" style="width:100%">' +
+      '<option value="cash"' + (e.method === 'cash' ? ' selected' : '') + '>现金</option>' +
+      '<option value="personal"' + (e.method === 'personal' ? ' selected' : '') + '>个人码（微信·支付宝）</option>' +
+      '<option value="public"' + (e.method === 'public' ? ' selected' : '') + '>对公转账</option>' +
+      '</select></div>' +
+      '<div class="field"><label class="label" for="e-memo">备注</label><input class="input" id="e-memo" value="' + esc(e.memo) + '"></div>' +
+      '</div>' +
+      '<div class="extract-foot">' +
+      '<div class="draft-preview">将生成店面收款草稿：<b>' + money(e.amt) + ' 元</b> · <b>' + esc(e.party) + '</b> · 收据 <b>' + esc(e.no) + '</b></div>' +
+      '<button class="btn" id="ignore-btn" data-od-id="ignore"><svg class="ico"><use href="#i-eye-off"/></svg>忽略</button>' +
+      '<button class="btn btn-primary" id="gen-btn" data-od-id="gen-draft"><svg class="ico"><use href="#i-file-plus"/></svg><span>生成店面收款草稿</span></button>' +
+      '</div>';
+    bindExtractActions(m);
+  }
+
+  function bindExtractActions(m) {
+    var gb = $('gen-btn'), ib = $('ignore-btn');
+    if (gb) gb.addEventListener('click', function () { openConfirm(m); });
+    if (ib) ib.addEventListener('click', function () {
+      if (m) { m.st = 'ignored'; renderConvs(); renderMsgs(); toast('已忽略该条消息'); }
+    });
+  }
+
+  var scrim = $('scrim'), modal = $('confirm-modal'), genTarget = null;
+  function openConfirm(m) {
+    genTarget = m;
+    var e = m.extract;
+    var amtEl = $('e-amt'), partyEl = $('e-party'), dateEl = $('e-date'), noEl = $('e-no'), memoEl = $('e-memo');
+    var amt = amtEl ? amtEl.value.replace(/[^\d.]/g, '') : e.amt;
+    var party = partyEl ? partyEl.value.trim() : e.party;
+    var date = dateEl ? dateEl.value : e.date;
+    var no = noEl ? noEl.value.trim() : e.no;
+    if (!amt || !party || !date || !no) { toast('请补全收款日期、金额、客户与收据号'); return; }
+    var draftNo = 'SK' + date.replace(/-/g, '') + String(Math.floor(100 + Math.random() * 900));
+    $('m-date').textContent = date;
+    $('m-amt').textContent = money(amt) + ' 元';
+    $('m-party').textContent = party;
+    $('m-no').textContent = no;
+    $('m-draft-no').textContent = draftNo;
+    genTarget._draft = { no: draftNo, date: date, amt: amt, party: party };
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden','false');
+    scrim.classList.add('open');
+    $('m-cancel').focus();
+  }
+  function hideConfirm() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden','true');
+    scrim.classList.remove('open');
+  }
+  $('m-ok').addEventListener('click', function () {
+    if (genTarget) {
+      genTarget.st = 'extracted';
+      var draftNo = $('m-draft-no').textContent;
+      hideConfirm(); renderConvs(); renderMsgs();
+      toast('已生成店面收款草稿 ' + draftNo + ' · 消息标记为已提取');
+    }
+  });
+  $('m-cancel').addEventListener('click', hideConfirm);
+
+  $('conv-list').addEventListener('click', function (e) {
+    var el = e.target.closest('.conv');
+    if (el) { curConvId = parseInt(el.getAttribute('data-id')); curMsgId = null; renderConvs(); renderMsgs(); }
+  });
+  $('conv-list').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var el = e.target.closest('.conv');
+    if (el) { e.preventDefault(); curConvId = parseInt(el.getAttribute('data-id')); curMsgId = null; renderConvs(); renderMsgs(); }
+  });
+  $('msg-body').addEventListener('click', function (e) {
+    var el = e.target.closest('.msg-bubble');
+    if (el) {
+      var id = parseInt(el.getAttribute('data-id'));
+      var conv = curConv();
+      var m = conv.msgs.filter(function (x) { return x.id === id; })[0];
+      if (m && m.extract) { curMsgId = id; renderMsgs(); }
+    }
+  });
+  $('sync-btn').addEventListener('click', function () { toast('已同步最新聊天记录 · 无新增待提取消息'); });
+  $('export-btn').addEventListener('click', function () { toast('已导出聊天记录 · chat_records_20261001-1031.csv'); });
+  $('batch-btn').addEventListener('click', function () {
+    var n = 0;
+    CONVS.forEach(function (c) { c.msgs.forEach(function (m) { if (m.st === 'pending') { m.st = 'extracted'; n++; } }); });
+    renderConvs(); renderMsgs();
+    toast('批量提取完成 · ' + n + ' 条消息已生成店面收款草稿');
+  });
+  $('refresh-btn').addEventListener('click', function () { renderConvs(); renderMsgs(); toast('聊天记录已刷新'); });
+  $('theme-btn').addEventListener('click', function () {
+    var dark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', dark);
+    $('theme-label').textContent = dark ? '浅色' : '深色';
+    try { localStorage.setItem('ff-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+  ['q','d-from','d-to','f-src','f-attach','f-status'].forEach(function (id) {
+    $(id).addEventListener('change', function () { renderConvs(); renderMsgs(); });
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); renderConvs(); renderMsgs(); } });
+  });
+  $('q').addEventListener('input', function () { renderConvs(); });
+  scrim.addEventListener('click', hideConfirm);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') hideConfirm();
+    var tag = document.activeElement.tagName;
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'SELECT') { e.preventDefault(); $('q').focus(); }
+  });
+
+  var stored = null;
+  try { stored = localStorage.getItem('ff-theme'); } catch (e) {}
+  if (stored === 'dark') { document.documentElement.classList.add('dark'); $('theme-label').textContent = '浅色'; }
+  renderConvs();
+  renderMsgs();
+})();
+</script>
+<script src="grid-stats.js" defer></script>
+</body>
+</html>
