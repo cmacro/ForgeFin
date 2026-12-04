@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use lucide_leptos::{Plus, Trash2};
+use lucide_leptos::{Plus, Trash};
 
 use crate::components::layout::modal::Modal;
 use crate::components::table::pagination::Pagination;
@@ -141,7 +141,7 @@ pub fn Contacts() -> impl IntoView {
                                                         view! {
                                                          <button class="text-xs text-brand" on:click=move |_| open_edit(c1.clone())>"编辑"</button>
                                                          <button class="text-xs text-danger inline-flex" on:click=move |_| on_delete(c2.id.clone())>
-                                                            <Trash2 size=12 />
+                                                            <Trash size=12 />
                                                         </button>
                                                         }}
                                                     </div>

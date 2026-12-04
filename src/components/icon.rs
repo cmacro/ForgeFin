@@ -1,6 +1,6 @@
 use leptos::prelude::*;
 use lucide_leptos::{
-    Book, BookOpen, Building2, ChartNoAxesColumnIncreasing, Download, FilePlus, FileText, House,
+    Book, BookOpen, Building, ChartNoAxesColumnIncreasing, Download, FilePlus, FileText, House,
     ListChecks, Receipt, Scale, Search, Settings, SquareCheck, Target, Upload, Users, Wallet,
 };
 
@@ -20,7 +20,7 @@ pub fn Icon(name: &'static str, #[prop(default = 16)] size: usize) -> impl IntoV
         "report" => view! { <FileText size=size /> }.into_any(),
         "download" => view! { <Download size=size /> }.into_any(),
         "upload" => view! { <Upload size=size /> }.into_any(),
-        "building" => view! { <Building2 size=size /> }.into_any(),
+        "building" => view! { <Building size=size /> }.into_any(),
         "users" => view! { <Users size=size /> }.into_any(),
         "wallet" => view! { <Wallet size=size /> }.into_any(),
         "target" => view! { <Target size=size /> }.into_any(),

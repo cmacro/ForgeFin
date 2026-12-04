@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use lucide_leptos::{ChevronRight, Trash2};
+use lucide_leptos::{ChevronRight, Trash};
 
 use crate::components::layout::modal::Modal;
 use crate::ipc::{self, Account, AccountInput};
@@ -198,7 +198,7 @@ fn AccountRow(
                 <div class="flex items-center justify-center gap-4">
                     <button class="text-xs text-brand" on:click=move |_| on_edit.run(edit_acc.clone())>"编辑"</button>
                     <button class="text-xs text-danger inline-flex" on:click=move |_| on_delete.run(del_id.clone())>
-                        <Trash2 size=12 />
+                        <Trash size=12 />
                     </button>
                 </div>
             </td>

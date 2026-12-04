@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use lucide_leptos::{Plus, Printer, Trash2};
+use lucide_leptos::{Plus, Printer, Trash};
 
 use crate::ipc::{self, Account, VoucherEntryInput, VoucherInput};
 
@@ -309,7 +309,7 @@ pub fn VoucherEntry() -> impl IntoView {
                                             </td>
                                             <td class="text-center">
                                                 <button class="text-danger inline-flex" on:click=move |_| remove_row(item.0)>
-                                                    <Trash2 size=14 />
+                                                    <Trash size=14 />
                                                 </button>
                                             </td>
                                         </tr>

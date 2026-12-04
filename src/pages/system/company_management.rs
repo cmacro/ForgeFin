@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use lucide_leptos::{Plus, RotateCcw, ShieldPlus, Trash2};
+use lucide_leptos::{Plus, RotateCcw, ShieldPlus, Trash};
 
 use crate::auth::Session;
 use crate::components::layout::company_edit_modal::CompanyEditModal;
@@ -166,7 +166,7 @@ pub fn CompanyManagement() -> impl IntoView {
                                                                              move |_| on_delete(c.clone())
                                                                          }
                                                                      >
-                                                                         <Trash2 size=12 />
+                                                                         <Trash size=12 />
                                                                      </button>
                                                                  </div>
                                                              </td>

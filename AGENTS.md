@@ -11,7 +11,7 @@ ForgeFin is a desktop-first financial management application.
 - CFOs
 
 **Technology Stack:**
-- Rust Stable
+- Rust 1.x
 - Tauri 2.x
 - Leptos 0.8
 - Tailwind CSS v4

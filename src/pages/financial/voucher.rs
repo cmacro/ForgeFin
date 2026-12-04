@@ -1,6 +1,6 @@
 use leptos::prelude::*;
 use lucide_leptos::{
-    ArrowLeftRight, Check, ChevronDown, Pencil, Plus, Printer, SlidersHorizontal, Trash2, Upload,
+    ArrowLeftRight, Check, ChevronDown, Pencil, Plus, Printer, SlidersHorizontal, Trash, Upload,
 };
 
 use crate::components::charts::badge::{status_variant, Badge};
@@ -496,7 +496,7 @@ fn VoucherDetail(
                                         class="btn btn-outline"
                                         on:click=move |_| on_delete.run(vid_for_delete.clone())
                                     >
-                                        <Trash2 size=12 />
+                                        <Trash size=12 />
                                         "删除"
                                     </button>
                                     <button

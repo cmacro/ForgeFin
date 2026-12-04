@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use lucide_leptos::{Pen, Plus, Settings2, Trash2};
+use lucide_leptos::{Pen, Plus, Settings2, Trash};
 
 use crate::components::layout::modal::Modal;
 use crate::components::table::pagination::Pagination;
@@ -204,7 +204,7 @@ pub fn DataSummary() -> impl IntoView {
                                                                     move |_| on_delete(id)
                                                                 }
                                                             >
-                                                                <Trash2 size=12 />
+                                                                <Trash size=12 />
                                                             </button>
                                                         </div>
                                                     </td>
