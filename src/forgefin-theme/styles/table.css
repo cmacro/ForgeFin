@@ -118,6 +118,30 @@
     font-feature-settings: "tnum";
   }
 
+  /* 无边框变体:表格嵌在自带头尾的面板内（如导入批次历史）。 */
+  .data-table-flush {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* 行级状态底色:整行淡底 + 首列同色左边（见 DESIGN.md §7 状态色映射）。 */
+  .data-table tbody tr.row-warning {
+    background: var(--color-warning-soft);
+  }
+
+  .data-table tbody tr.row-warning td:first-child {
+    box-shadow: inset 2px 0 0 var(--color-warning);
+  }
+
+  .data-table tbody tr.row-danger {
+    background: var(--color-danger-soft);
+  }
+
+  .data-table tbody tr.row-danger td:first-child {
+    box-shadow: inset 2px 0 0 var(--color-danger);
+  }
+
   .data-table-actions {
     display: flex;
     gap: 8px;

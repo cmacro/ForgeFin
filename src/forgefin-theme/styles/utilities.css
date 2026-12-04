@@ -59,6 +59,10 @@
     overflow: hidden;
   }
 
+  .mono {
+    font-family: var(--mono);
+  }
+
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
     height: 6px;

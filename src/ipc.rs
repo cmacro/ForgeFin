@@ -232,6 +232,9 @@ pub struct RawFileInfo {
     pub source_type: String,
     pub status: String,
     pub row_count: i32,
+    /// 文件字节数(导入中心列表展示「行数 · 大小」)。
+    #[serde(default)]
+    pub file_size: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -263,6 +266,35 @@ pub struct ImportBatch {
     pub row_count: i32,
     pub imported_at: String,
     pub created_by: Option<String>,
+    /// 该批次写入失败(重复行被跳过)的条数。
+    #[serde(default)]
+    pub failed_count: i32,
+}
+
+/// 单一原始列 → 目标字段的识别结果。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ColumnMapping {
+    /// 原始表头;`None` 表示原始文件缺少该列。
+    pub raw_header: Option<String>,
+    /// 预览样本值(最多两条)。
+    pub samples: Vec<String>,
+    /// 识别到的目标字段。
+    pub target: String,
+    /// 目标字段类型:date / text / enum / decimal / masked。
+    pub kind: String,
+    /// 是否在原始文件中找到对应列。
+    pub matched: bool,
+}
+
+/// 原始文件预览(列映射面板的唯一数据来源)。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RawFilePreview {
+    pub file_name: String,
+    pub source_type: String,
+    pub total_rows: i32,
+    pub columns: Vec<ColumnMapping>,
+    /// 缺失的关键目标字段(缺列不阻断导入)。
+    pub missing_columns: Vec<String>,
 }
 
 // =====================================================================
@@ -474,6 +506,14 @@ pub async fn select_raw_directory() -> Result<String, String> {
 pub async fn read_source_file(file_path: String) -> Result<String, String> {
     invoke(
         "read_source_file_cmd",
+        &serde_json::json!({"filePath": file_path}),
+    )
+    .await
+}
+
+pub async fn preview_raw_file(file_path: String) -> Result<RawFilePreview, String> {
+    invoke(
+        "preview_raw_file_cmd",
         &serde_json::json!({"filePath": file_path}),
     )
     .await

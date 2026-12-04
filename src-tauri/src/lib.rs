@@ -56,6 +56,7 @@ pub fn run() {
             raw::scan_raw_directory_cmd,
             raw::select_raw_directory_cmd,
             raw::read_source_file_cmd,
+            raw::preview_raw_file_cmd,
             raw::list_import_batches_cmd,
             raw::get_import_batch_cmd,
             raw::auto_import_raw_directory_cmd,

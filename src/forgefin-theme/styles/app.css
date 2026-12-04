@@ -123,6 +123,11 @@
     --layout-sidebar-width: 220px;
 
     /* ===========================
+       Type
+    =========================== */
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    /* ===========================
        Animation
     =========================== */
     --transition-fast: 150ms ease;

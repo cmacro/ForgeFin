@@ -1,0 +1,648 @@
+@layer components {
+  /* ===========================
+     导入中心（F1）
+     ---------------------------
+     骨架：步骤条 + 上传/列映射双面板 + 余额连续性校验条 + 批次历史 + 页脚。
+     事实源：docs/uidesign/import-center.html、DESIGN.md §8.1。
+     =========================== */
+
+  .import-page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ---------- 步骤条 ---------- */
+
+  .import-flow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 8px 14px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+    flex: 0 0 auto;
+  }
+
+  .import-flow .stepper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+  }
+
+  .import-flow .step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-tertiary);
+    white-space: nowrap;
+  }
+
+  .import-flow .step-no {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid var(--color-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    flex: 0 0 auto;
+  }
+
+  .import-flow .step.active {
+    color: var(--color-brand);
+    font-weight: 600;
+  }
+
+  .import-flow .step.active .step-no {
+    background: var(--color-brand-soft);
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+    font-weight: 600;
+  }
+
+  .import-flow .step.done .step-no {
+    background: var(--color-success-soft);
+    border-color: var(--color-success);
+    color: var(--color-success);
+  }
+
+  .import-flow .step-line {
+    width: 20px;
+    height: 1px;
+    background: var(--color-border);
+    flex: 0 0 auto;
+  }
+
+  .import-flow .step-line.done {
+    background: var(--color-success);
+  }
+
+  .import-flow-meta {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--color-tertiary);
+    min-width: 0;
+  }
+
+  .import-flow-meta b {
+    color: var(--color-secondary);
+    font-weight: 500;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .import-flow-meta .sep {
+    width: 1px;
+    height: 12px;
+    background: var(--color-divider);
+    flex: 0 0 auto;
+  }
+
+  .import-flow-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  /* ---------- 双面板 ---------- */
+
+  .import-work {
+    display: grid;
+    grid-template-columns: 384px minmax(0, 1fr);
+    gap: 12px;
+    flex: 0 0 auto;
+    align-items: stretch;
+  }
+
+  @media (max-width: 1439px) {
+    .import-work {
+      grid-template-columns: 320px minmax(0, 1fr);
+    }
+  }
+
+  .import-panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    min-height: 272px;
+  }
+
+  .import-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px 8px 14px;
+    border-bottom: 1px solid var(--color-border-light);
+    flex: 0 0 auto;
+  }
+
+  .import-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+
+  .import-panel-idx {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--color-brand-soft);
+    color: var(--color-brand-active);
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+
+  .import-panel-meta {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--color-tertiary);
+    white-space: nowrap;
+  }
+
+  .import-panel-foot {
+    margin-top: auto;
+    padding: 8px 12px;
+    border-top: 1px solid var(--color-border-light);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  .import-panel-foot .end {
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--color-tertiary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ---------- 上传 / 扫描 ---------- */
+
+  .import-dropzone {
+    margin: 10px 12px 0;
+    width: calc(100% - 24px);
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-alt);
+    color: var(--color-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), background var(--transition-fast);
+  }
+
+  .import-dropzone:hover,
+  .import-dropzone.over {
+    border-color: var(--color-brand);
+    background: var(--color-brand-soft);
+  }
+
+  .import-dropzone:disabled {
+    cursor: not-allowed;
+    opacity: .6;
+  }
+
+  .import-dropzone-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-brand);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+
+  .import-dropzone-title {
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .import-dropzone-title u {
+    text-decoration: none;
+    color: var(--color-brand);
+  }
+
+  .import-dropzone-sub {
+    font-size: 11.5px;
+    color: var(--color-tertiary);
+    margin-top: 1px;
+  }
+
+  .import-files {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .import-file {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    height: 33px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-primary);
+    text-align: left;
+    transition: background var(--transition-fast);
+  }
+
+  .import-file:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .import-file.selected {
+    background: var(--color-surface-active);
+    box-shadow: inset 2px 0 0 var(--color-brand);
+  }
+
+  .import-file-type {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: .04em;
+    padding: 2px 4px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+    color: var(--color-secondary);
+    background: var(--color-surface-alt);
+  }
+
+  .import-file-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .import-file-meta {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--color-tertiary);
+  }
+
+  .import-file-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: var(--color-tertiary);
+  }
+
+  .import-file-dot.ok {
+    background: var(--color-success);
+  }
+
+  .import-file-dot.warn {
+    background: var(--color-warning);
+  }
+
+  .import-file-dot.danger {
+    background: var(--color-danger);
+  }
+
+  /* ---------- 列映射预览 ---------- */
+
+  .import-map-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .map-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+
+  .map-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 6px 10px;
+    text-align: left;
+    font-weight: 500;
+    font-size: 11.5px;
+    color: var(--color-tertiary);
+    background: var(--color-surface-alt);
+    border-bottom: 1px solid var(--color-border-light);
+    white-space: nowrap;
+  }
+
+  .map-table tbody td {
+    height: 27px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--color-border-light);
+    vertical-align: middle;
+  }
+
+  .map-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .map-table tbody tr:hover {
+    background: var(--color-surface-hover);
+  }
+
+  .map-raw {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--color-secondary);
+    white-space: nowrap;
+  }
+
+  .map-val {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--color-tertiary);
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .map-arrow {
+    color: var(--color-disabled);
+    width: 18px;
+  }
+
+  .map-target {
+    color: var(--color-primary);
+    white-space: nowrap;
+  }
+
+  .map-kind {
+    font-style: normal;
+    color: var(--color-tertiary);
+    font-size: 11px;
+    margin-left: 5px;
+  }
+
+  .map-table tbody tr.miss-row {
+    background: var(--color-warning-soft);
+  }
+
+  .map-table tbody tr.miss-row .map-target {
+    font-weight: 600;
+  }
+
+  .map-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 11.5px;
+    color: var(--color-primary);
+    background: var(--color-warning-soft);
+    border-top: 1px solid var(--color-border-light);
+    flex: 0 0 auto;
+  }
+
+  .map-note .tag {
+    margin-left: auto;
+  }
+
+  .import-map-empty {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 24px 16px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--color-tertiary);
+  }
+
+  /* ---------- 入库结果提示条 ---------- */
+
+  .import-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    color: var(--color-primary);
+    background: var(--color-success-soft);
+    border-left: 3px solid var(--color-success);
+    border-radius: var(--radius-md);
+    flex: 0 0 auto;
+  }
+
+  .import-notice svg {
+    color: var(--color-success);
+    flex: 0 0 auto;
+  }
+
+  /* ---------- 余额连续性校验条 ---------- */
+
+  .balance-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border-light);
+    background: var(--color-warning-soft);
+    border-left: 3px solid var(--color-warning);
+    flex: 0 0 auto;
+  }
+
+  .balance-check-icon {
+    color: var(--color-warning);
+    display: flex;
+    align-self: flex-start;
+    margin-top: 1px;
+  }
+
+  .balance-check-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .balance-check-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--color-primary);
+  }
+
+  .balance-check-title strong {
+    font-weight: 600;
+  }
+
+  .balance-check-text {
+    margin: 0;
+    font-size: 12px;
+    color: var(--color-secondary);
+    line-height: 1.5;
+  }
+
+  .balance-check-text b {
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .balance-check-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  .balance-check-actions .hint {
+    font-size: 11.5px;
+    color: var(--color-tertiary);
+    margin-right: 2px;
+  }
+
+  /* ---------- 批次历史 ---------- */
+
+  .import-hist {
+    flex: 1 1 auto;
+    min-height: 180px;
+  }
+
+  .import-hist-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .import-hist .data-table {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .import-hist .data-table thead th {
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .import-hist .data-table tbody td {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .batch-no {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--color-secondary);
+  }
+
+  .hist-src {
+    color: var(--color-secondary);
+    white-space: nowrap;
+  }
+
+  .hist-file {
+    max-width: 230px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .ops {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .ops-link {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 12.5px;
+    color: var(--color-brand-active);
+  }
+
+  .ops-link:hover {
+    text-decoration: underline;
+  }
+
+  .ops-link:disabled {
+    color: var(--color-disabled);
+    cursor: not-allowed;
+    text-decoration: none;
+  }
+
+  .mini-select {
+    height: 26px;
+    font-size: 12px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-secondary);
+  }
+
+  /* ---------- 深色主题：浅底蓝字改用更亮的品牌变体 ---------- */
+
+  html.dark .import-panel-idx,
+  html.dark .import-dropzone-icon,
+  html.dark .import-flow .step.active .step-no,
+  html.dark .ops-link {
+    color: var(--color-brand-hover);
+  }
+}

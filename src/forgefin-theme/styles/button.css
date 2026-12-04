@@ -32,6 +32,16 @@
     background: var(--color-surface-active);
   }
 
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .btn-ghost:hover {
+    background: var(--color-surface-hover);
+    border-color: transparent;
+  }
+
   .btn-sm {
     height: 28px;
     padding: 0 12px;

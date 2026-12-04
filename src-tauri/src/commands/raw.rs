@@ -24,6 +24,9 @@ pub struct RawFileInfo {
     pub source_type: String,
     pub status: String, // imported | pending | unsupported
     pub row_count: i32,
+    /// 文件字节数,仅用于导入中心列表的「行数 · 大小」展示。
+    #[serde(default)]
+    pub file_size: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -55,6 +58,37 @@ pub struct ImportBatch {
     pub row_count: i32,
     pub imported_at: String,
     pub created_by: Option<String>,
+    /// 该批次写入失败(重复行被跳过)的条数,来自 `import_errors`。
+    #[serde(default)]
+    pub failed_count: i32,
+}
+
+/// 原始文件预览:列映射面板的唯一数据来源。
+///
+/// 只描述「原始表头 → 目标字段」的识别结果与样本值,
+/// 不做任何入库动作,也不修改原始文件。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ColumnMapping {
+    /// 原始表头;`None` 表示原始文件缺少该目标字段对应的列。
+    pub raw_header: Option<String>,
+    /// 预览样本值(最多两条)。
+    pub samples: Vec<String>,
+    /// 识别到的目标字段中文名。
+    pub target: String,
+    /// 目标字段类型:date / text / enum / decimal / masked。
+    pub kind: String,
+    /// 是否在原始文件中找到对应列。
+    pub matched: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RawFilePreview {
+    pub file_name: String,
+    pub source_type: String,
+    pub total_rows: i32,
+    pub columns: Vec<ColumnMapping>,
+    /// 缺失的关键目标字段(缺列不阻断导入,只在面板中提示)。
+    pub missing_columns: Vec<String>,
 }
 
 // =====================================================================
@@ -102,6 +136,173 @@ fn sha256_file(path: &Path) -> Result<String, String> {
     let bytes = fs::read(path).map_err(|e| format!("读取文件失败 ({}): {e}", path.display()))?;
     let hash = Sha256::digest(&bytes);
     Ok(hash.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// 一列目标字段的识别规则。
+///
+/// `synonyms` 与导入解析(`extract_value`)使用同一份表头词表,
+/// 保证「预览识别到的列」与「导入真正读取的列」不会漂移。
+struct TargetField {
+    target: &'static str,
+    kind: &'static str,
+    synonyms: &'static [&'static str],
+    required: bool,
+}
+
+const BANK_FLOW_FIELDS: &[TargetField] = &[
+    TargetField {
+        target: "交易时间",
+        kind: "date",
+        synonyms: &["交易时间", "交易日期", "日期"],
+        required: true,
+    },
+    TargetField {
+        target: "业务单号",
+        kind: "text",
+        synonyms: &[
+            "业务单号",
+            "凭证号",
+            "工行订单号",
+            "商户订单号",
+            "交易流水号",
+        ],
+        required: true,
+    },
+    TargetField {
+        target: "金额方向",
+        kind: "enum",
+        synonyms: &["借贷标志", "收付标志", "借贷方向"],
+        required: false,
+    },
+    TargetField {
+        target: "转入金额",
+        kind: "decimal",
+        synonyms: &["转入金额", "收入金额"],
+        required: true,
+    },
+    TargetField {
+        target: "转出金额",
+        kind: "decimal",
+        synonyms: &["转出金额", "支出金额"],
+        required: true,
+    },
+    TargetField {
+        target: "对方账号",
+        kind: "masked",
+        synonyms: &["对方账号", "对方帐号", "对方账户"],
+        required: false,
+    },
+    TargetField {
+        target: "对方单位",
+        kind: "text",
+        synonyms: &["对方单位", "商户名称"],
+        required: false,
+    },
+    TargetField {
+        target: "摘要",
+        kind: "text",
+        synonyms: &["摘要", "事由", "用途", "项目"],
+        required: false,
+    },
+    TargetField {
+        target: "账户余额",
+        kind: "decimal",
+        synonyms: &["余额", "账户余额"],
+        required: true,
+    },
+];
+
+const ORDER_FLOW_FIELDS: &[TargetField] = &[
+    TargetField {
+        target: "交易时间",
+        kind: "date",
+        synonyms: &["交易时间", "日期", "支付时间", "结算日期"],
+        required: true,
+    },
+    TargetField {
+        target: "工行订单号",
+        kind: "text",
+        synonyms: &["工行订单号", "商户订单号", "业务单号", "凭证号", "收据编号"],
+        required: true,
+    },
+    TargetField {
+        target: "支付方式",
+        kind: "enum",
+        synonyms: &["支付方式", "交易方式"],
+        required: false,
+    },
+    TargetField {
+        target: "交易金额",
+        kind: "decimal",
+        synonyms: &["订单金额", "交易金额"],
+        required: false,
+    },
+    TargetField {
+        target: "手续费",
+        kind: "decimal",
+        synonyms: &["手续费金额", "手续费"],
+        required: false,
+    },
+    TargetField {
+        target: "商户实收",
+        kind: "decimal",
+        synonyms: &["商户实收金额", "商户实收"],
+        required: true,
+    },
+    TargetField {
+        target: "商户名称",
+        kind: "text",
+        synonyms: &["商户名称", "对方单位"],
+        required: false,
+    },
+    TargetField {
+        target: "摘要",
+        kind: "text",
+        synonyms: &["摘要", "事由", "用途", "项目"],
+        required: false,
+    },
+];
+
+const POS_FLOW_FIELDS: &[TargetField] = &[
+    TargetField {
+        target: "交易时间",
+        kind: "date",
+        synonyms: &["交易时间", "日期", "支付时间", "结算日期"],
+        required: true,
+    },
+    TargetField {
+        target: "订单金额",
+        kind: "decimal",
+        synonyms: &["订单金额", "交易金额"],
+        required: true,
+    },
+    TargetField {
+        target: "支付方式",
+        kind: "enum",
+        synonyms: &["支付方式", "交易方式"],
+        required: false,
+    },
+    TargetField {
+        target: "商户名称",
+        kind: "text",
+        synonyms: &["商户名称", "对方单位"],
+        required: false,
+    },
+];
+
+fn target_fields(source_type: &str) -> &'static [TargetField] {
+    match source_type {
+        "bank_flow" => BANK_FLOW_FIELDS,
+        "order_flow" => ORDER_FLOW_FIELDS,
+        "pos_flow" => POS_FLOW_FIELDS,
+        _ => &[],
+    }
+}
+
+/// 拆分一行原始数据:含制表符按 TSV 解析,否则按 CSV 解析。
+fn split_fields(line: &str) -> Vec<String> {
+    let sep = if line.contains('\t') { '\t' } else { ',' };
+    line.split(sep).map(|s| s.trim().to_string()).collect()
 }
 
 fn detect_source_type(file_name: &str) -> Option<&'static str> {
@@ -276,12 +477,14 @@ pub fn scan_directory_core(
         let file_path = path.to_string_lossy().to_string();
 
         let Some(source_type) = detect_source_type(&file_name) else {
+            let file_size = entry.metadata().map(|m| m.len() as i64).unwrap_or(0);
             result.push(RawFileInfo {
                 file_path,
                 file_name,
                 source_type: "unknown".to_string(),
                 status: "unsupported".to_string(),
                 row_count: 0,
+                file_size,
             });
             continue;
         };
@@ -290,12 +493,14 @@ pub fn scan_directory_core(
         // 不允许导入。扫描时把这类文件标记为 unsupported,
         // 导入中心就不会展示"导入"按钮。
         if source_type == "summary_flow" {
+            let file_size = entry.metadata().map(|m| m.len() as i64).unwrap_or(0);
             result.push(RawFileInfo {
                 file_path,
                 file_name,
                 source_type: source_type.to_string(),
                 status: "unsupported".to_string(),
                 row_count: 0,
+                file_size,
             });
             continue;
         }
@@ -310,6 +515,7 @@ pub fn scan_directory_core(
             .unwrap_or(false);
 
         let row_count = count_data_rows(&path).unwrap_or(0);
+        let file_size = entry.metadata().map(|m| m.len() as i64).unwrap_or(0);
 
         result.push(RawFileInfo {
             file_path,
@@ -321,9 +527,97 @@ pub fn scan_directory_core(
                 "pending".to_string()
             },
             row_count,
+            file_size,
         });
     }
     Ok(result)
+}
+
+/// 生成原始文件预览(列映射面板的唯一数据来源)。
+///
+/// 只读取表头与前几行样本,不写库、不修改原始文件。
+/// 缺失关键列时只在 `missing_columns` 中报告,**不阻断导入**。
+pub fn preview_raw_file_core(path: &Path) -> Result<RawFilePreview, String> {
+    if !path.is_file() {
+        return Err(format!("文件不存在: {}", path.display()));
+    }
+    let file_name = path
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let source_type =
+        detect_source_type(&file_name).ok_or_else(|| format!("无法识别文件类型: {file_name}"))?;
+    if source_type == "summary_flow" {
+        return Err(format!(
+            "数据汇总不允许导入: 数据汇总由系统自动生成,无需上传 ({file_name})"
+        ));
+    }
+
+    let content =
+        fs::read_to_string(path).map_err(|e| format!("读取文件失败 ({}): {e}", path.display()))?;
+    let mut lines = content
+        .lines()
+        .map(|line| line.trim())
+        .filter(|l| !l.is_empty());
+    let header_line = lines.next().ok_or_else(|| "文件为空".to_string())?;
+    let headers = split_fields(header_line);
+    let samples: Vec<Vec<String>> = lines.take(2).map(split_fields).collect();
+
+    let fields = target_fields(source_type);
+    let mut columns: Vec<ColumnMapping> = Vec::new();
+    let mut missing_columns = Vec::new();
+    for field in fields {
+        let hit = field
+            .synonyms
+            .iter()
+            .find_map(|synonym| headers.iter().position(|header| header.trim() == *synonym));
+        match hit {
+            Some(idx) => columns.push(ColumnMapping {
+                raw_header: Some(headers[idx].trim().to_string()),
+                samples: preview_samples(&samples, idx),
+                target: field.target.to_string(),
+                kind: field.kind.to_string(),
+                matched: true,
+            }),
+            None => {
+                if field.required {
+                    missing_columns.push(field.target.to_string());
+                }
+                columns.push(ColumnMapping {
+                    raw_header: None,
+                    samples: vec!["原始文件无此列".to_string()],
+                    target: field.target.to_string(),
+                    kind: field.kind.to_string(),
+                    matched: false,
+                });
+            }
+        }
+    }
+
+    Ok(RawFilePreview {
+        file_name,
+        source_type: source_type.to_string(),
+        total_rows: count_data_rows(path).unwrap_or(0),
+        columns,
+        missing_columns,
+    })
+}
+
+/// 取某个原始列在前几行样本中的非空值。
+fn preview_samples(rows: &[Vec<String>], idx: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    for row in rows {
+        if let Some(value) = row.get(idx) {
+            let value = value.trim();
+            if !value.is_empty() {
+                out.push(value.to_string());
+                if out.len() >= 2 {
+                    break;
+                }
+            }
+        }
+    }
+    out
 }
 
 pub fn import_file_core(
@@ -857,6 +1151,11 @@ pub fn scan_raw_directory_cmd(
 }
 
 #[tauri::command]
+pub fn preview_raw_file_cmd(file_path: String) -> Result<RawFilePreview, String> {
+    preview_raw_file_core(Path::new(&file_path))
+}
+
+#[tauri::command]
 pub fn auto_import_raw_directory_cmd(
     db: State<'_, std::sync::Mutex<DbState>>,
     session: State<'_, std::sync::Mutex<SessionState>>,
@@ -1223,19 +1522,21 @@ pub fn list_import_batches_core(
     months: Option<i32>,
 ) -> Result<Vec<ImportBatch>, String> {
     let mut sql = String::from(
-        "SELECT id, file_path, file_name, source_type, row_count, imported_at, created_by
-         FROM import_batches WHERE 1 = 1",
+        "SELECT ib.id, ib.file_path, ib.file_name, ib.source_type, ib.row_count, ib.imported_at, ib.created_by,
+                (SELECT COUNT(*) FROM import_errors ie
+                  WHERE ie.import_batch_id = ib.id AND ie.field_name = 'duplicate_row') AS failed_count
+         FROM import_batches ib WHERE 1 = 1",
     );
     let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
     if let Some(t) = source_type {
-        sql.push_str(" AND source_type = ?");
+        sql.push_str(" AND ib.source_type = ?");
         params.push(Box::new(t.to_string()));
     }
     if let Some(m) = months {
-        sql.push_str(" AND imported_at >= date('now', ?)");
+        sql.push_str(" AND ib.imported_at >= date('now', ?)");
         params.push(Box::new(format!("-{} months", m)));
     }
-    sql.push_str(" ORDER BY imported_at DESC");
+    sql.push_str(" ORDER BY ib.imported_at DESC, ib.id DESC");
 
     let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|b| b.as_ref()).collect();
     let mut stmt = conn
@@ -1251,6 +1552,7 @@ pub fn list_import_batches_core(
                 row_count: row.get(4)?,
                 imported_at: row.get(5)?,
                 created_by: row.get(6)?,
+                failed_count: row.get(7)?,
             })
         })
         .map_err(|e| format!("查询导入批次失败: {e}"))?
@@ -1264,8 +1566,10 @@ pub fn get_import_batch_core(
     batch_id: i64,
 ) -> Result<Option<ImportBatch>, String> {
     conn.query_row(
-        "SELECT id, file_path, file_name, source_type, row_count, imported_at, created_by
-         FROM import_batches WHERE id = ?1",
+        "SELECT ib.id, ib.file_path, ib.file_name, ib.source_type, ib.row_count, ib.imported_at, ib.created_by,
+                (SELECT COUNT(*) FROM import_errors ie
+                  WHERE ie.import_batch_id = ib.id AND ie.field_name = 'duplicate_row') AS failed_count
+         FROM import_batches ib WHERE ib.id = ?1",
         rusqlite::params![batch_id],
         |row| {
             Ok(ImportBatch {
@@ -1276,6 +1580,7 @@ pub fn get_import_batch_core(
                 row_count: row.get(4)?,
                 imported_at: row.get(5)?,
                 created_by: row.get(6)?,
+                failed_count: row.get(7)?,
             })
         },
     )
