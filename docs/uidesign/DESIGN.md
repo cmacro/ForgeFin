@@ -123,6 +123,7 @@ machine_readable_tokens: ./tokens.css
 ```
 
 - 侧栏深色 `--color-sidebar`，当前项左侧 2px 品牌色高亮 + `--color-brand-soft` 底（深色下用 `rgba` 版本）。
+- 侧栏导航超出时在导航区内滚动：侧栏固定 `color-scheme: dark`，滚动条轨道透明、滑块 `rgba(255, 255, 255, .16)`（hover `.28`）、宽 8px；**浅色主题下不得出现浅色滚动条轨道**。
 - 顶栏：左面包屑（分组名 12.5px 弱化 + 分隔 `/` + 模块名 16px 强调），右侧只放**页面级**动作；刷新按钮只显示图标，`title`/`aria-label` 写「刷新」。
 - 主表格：`sticky` 表头、末行去边框、斑马行用 `--color-surface-alt`、选中行 `--color-surface-active`。
 - **页脚（强制）**：固定在内容区底部，一行 40px，高 `--color-surface` 底 + 上边框。左侧是 **Excel 式选中区域统计**，右侧是记录数与分页。页脚不是装饰条，任何带主表的页面都必须有。
@@ -140,11 +141,60 @@ machine_readable_tokens: ./tokens.css
 
 | 页面 | 路由 | 页面文件 | 主要组件 | IPC |
 |---|---|---|---|---|
-| 导入中心 | `/raw-data/import` | `src/pages/data/raw_data.rs` | `components/source/import_uploader`、`import_file_list`、`import_file_detail` | `importRawFile`、`listImportBatches` |
+| 导入中心 | `/raw-data/import` | `src/pages/data/raw_data.rs` | `components/source/import_stepper`、`import_upload_panel`、`import_mapping_panel`、`balance_check_banner`、`import_batch_history`、`labels`；页内「原始记录库」Tab 仍用 `import_file_list`、`import_file_detail`；样式 `styles/import-center.css` | `scanRawDirectory`、`selectRawDirectory`、`previewRawFile`、`importRawFile`、`autoImportRawDirectory`、`listImportBatches` |
 | 银行流水 | `/raw-data/bank-flow` | `src/pages/banking/bank_flow.rs` | `source/raw_record_table`、`source/record_detail`、`source/bank_flow_balance_bar` | `list_bank_flows`、`get_bank_flow`、`confirm_balance_batch_cmd` |
 | 订单流水 | `/raw-data/order-flow` | `src/pages/business/order_flow.rs` | `source/raw_record_table`、`source/record_detail` | `list_order_flows`、`get_order_flow` |
 | 店面收款 | `/raw-data/store-collection` | `src/pages/banking/store_collection.rs`（新建） | `form/*`、`table/*`、附件上传 | `list_store_collections`、`save_store_collection`、`review_store_collection` |
 | 对账中心 | `/raw-data/reconciliation` | `src/pages/banking/reconciliation.rs` | `components/reconciliation/*` | `reconcile`、`list_reconciliation_diffs` |
+
+### 5.4 图标（统一使用 Lucide）
+
+- 唯一图标源：**Lucide**（<https://github.com/lucide-icons/lucide>，`lucide-static` 1.87.0），不再自绘图标、不混用其他图标库。
+- 原型以 sprite 方式内联在每页顶部：`<symbol id="i-xxx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`，页面内只用 `<svg class="ico"><use href="#i-xxx"/></svg>` 引用。
+- 网格 24×24、描边 2、圆角端点与拐角；颜色一律 `currentColor`（由父级 `color` 控制），不得给图标写死颜色或 `fill`。
+- 尺寸：正文/按钮 `.ico` 16px（按钮内 14px）、侧栏主导航 15px、侧栏子项 13px、组标题 chevron 11px，小尺寸下不额外调细描边。
+- 语义映射（`symbol id` → Lucide）：
+
+| id | Lucide | id | Lucide |
+|---|---|---|---|
+| `i-home` | `house` | `i-ledger` | `notebook-text` |
+| `i-report` | `chart-column` | `i-receive` / `i-pay` | `arrow-down-to-line` / `arrow-up-to-line` |
+| `i-asset` | `box` | `i-cashier` | `wallet-minimal` |
+| `i-budget` | `chart-pie` | `i-tax` | `percent` |
+| `i-import` | `upload` | `i-recon` | `arrow-right-left` |
+| `i-audit` | `list-check` | `i-bank` | `landmark` |
+| `i-order` | `receipt-text` | `i-store` | `store` |
+| `i-chat` | `message-square` | `i-sum` | `layout-grid` |
+| `i-book` | `layers` | `i-set` | `settings` |
+| `i-file` / `i-doc` | `file-text` | `i-file-plus` | `file-plus` |
+| `i-check-square` | `square-check` | `i-list` | `list-checks` |
+| `i-book-open` | `book-open` | `i-bar-chart` | `chart-column` |
+| `i-scale` | `scale` | `i-users` | `users` |
+| `i-alert` | `triangle-alert` | `i-info` | `info` |
+| `i-chev` | `chevron-down` | `i-arrow` | `arrow-right` |
+| `i-refresh` / `i-sync` | `refresh-cw` | `i-download` | `download` |
+| `i-search` | `search` | `i-filter` | `filter` |
+| `i-plus` | `plus` | `i-close` | `x` |
+| `i-sun` / `i-moon` | `sun` / `moon` | `i-theme` | `contrast` |
+| `i-edit` | `square-pen` | `i-write` | `pencil-line` |
+| `i-trash` | `trash-2` | `i-archive` | `archive` |
+| `i-backup` | `database-backup` | `i-restore` | `history` |
+| `i-db` | `database` | `i-building` | `building-2` |
+| `i-cash` | `banknote` | `i-coin` | `japanese-yen` |
+| `i-calc` | `calculator` | `i-folder` | `folder` |
+| `i-key` | `key-round` | `i-shield` | `shield-check` |
+| `i-swap` | `arrow-left-right` | `i-ext` | `external-link` |
+| `i-more` | `ellipsis` | `i-copy` | `copy` |
+| `i-send` | `send` | `i-paperclip` | `paperclip` |
+| `i-eye` / `i-eye-off` | `eye` / `eye-off` | `i-clock` | `clock` |
+| `i-ban` | `ban` | `i-batch` | `list-checks` |
+| `i-up` | `arrow-up` | `i-token` | `swatch-book` |
+| `i-num` | `hash` | `i-cal` | `calendar` |
+| `i-box` | `package-open` | `i-gear` | `settings-2` |
+| `i-card` / `i-credit` / `i-bank-card` | `credit-card` / `wallet-cards` / `credit-card` | `i-wx` | `message-circle` |
+| `i-order-card` | `receipt` | `i-sum-card` | `arrow-up-down` |
+
+- 与生产端对齐：`src/components/icon.rs` 应按本表收敛为 `lucide-leptos` 组件。当前 `<Icon>` 缺少 `check-circle`、`scroll-text`、`landmark`、`shopping-cart`、`message-square`、`file-text`、`folder-open` 分支，会回退成 `House`；且 `report` 与 `file` 同为 `FileText`，需一并修正。
 
 ---
 
