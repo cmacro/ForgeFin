@@ -24,6 +24,8 @@
 |------|------|
 | [docs/sdd-quickstart.md](sdd-quickstart.md) | **SDD 快速上手**：五段链路、单个功能的标准走法、硬门禁、当前阻塞与反模式 |
 | [docs/开发计划.md](开发计划.md) | 总体开发计划与里程碑 |
+| [docs/plan/mvp_plan.md](plan/mvp_plan.md) | **MVP 计划（当前最高优先级）**：一条日结闭环的范围、度量判据、票序；比它更晚的阶段在 MVP 期间冻结 |
+| [docs/logs/mvp_work_log.md](logs/mvp_work_log.md) | **MVP 度量与痛点日志**：每日 5 分钟记录耗时 / 操作次数 / 卡点，每周复盘只挑最痛的 1 个点 |
 | [docs/plan/phase0_plan.md](plan/phase0_plan.md) | Phase 0：基础设施（Pre‑MVP），含数据库、Tauri 命令、认证、公司管理、备份恢复 |
 | [docs/plan/phase1_plan.md](plan/phase1_plan.md) | Phase 1：凭证核心（MVP 核心），含科目、客户/供应商、凭证录入/查询/审核/打印 |
 | [docs/plan/phase2_plan.md](plan/phase2_plan.md) | Phase 2 计划 |

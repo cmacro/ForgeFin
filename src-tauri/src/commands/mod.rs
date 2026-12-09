@@ -11,6 +11,7 @@ pub mod session;
 pub mod ui_prefs;
 pub mod user;
 pub mod voucher;
+pub mod voucher_generation;
 
 use std::sync::Mutex;
 

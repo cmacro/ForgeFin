@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use lucide_leptos::{ChevronRight, Trash};
+use lucide_leptos::{ChevronRight, Trash, Upload};
 
 use crate::components::layout::modal::Modal;
 use crate::ipc::{self, Account, AccountInput};
@@ -10,6 +10,7 @@ pub fn Accounts() -> impl IntoView {
     let accounts = LocalResource::new(move || async { ipc::list_accounts().await });
     let (selected, set_selected) = signal(Option::<String>::None);
     let (edit_open, set_edit_open) = signal(false);
+    let (import_open, set_import_open) = signal(false);
     let (editing, set_editing) = signal(Option::<Account>::None);
     let (error, set_error) = signal(Option::<String>::None);
 
@@ -43,6 +44,16 @@ pub fn Accounts() -> impl IntoView {
                     <button class="btn btn-primary" on:click=move |_| open_new()>
                         <lucide_leptos::Plus size=14 />
                         "新增科目"
+                    </button>
+                    <button
+                        class="btn btn-outline"
+                        on:click=move |_| {
+                            set_error.set(None);
+                            set_import_open.set(true);
+                        }
+                    >
+                        <Upload size=14 />
+                        "批量导入"
                     </button>
                 </div>
             </div>
@@ -102,6 +113,11 @@ pub fn Accounts() -> impl IntoView {
             accounts=accounts.into()
             set_open=set_edit_open
             on_saved=Callback::new(move |_| refresh())
+        />
+        <AccountImportModal
+            open=import_open
+            set_open=set_import_open
+            on_imported=Callback::new(move |_| refresh())
         />
     }
 }
@@ -418,6 +434,198 @@ fn AccountEditModal(
                 <button class="btn btn-outline" type="button" on:click=move |_| close(())>"取消"</button>
                 <button class="btn btn-primary" type="button" disabled=saving on:click=move |_| on_submit.run(())>
                     {move || if saving.get() { "保存中…" } else { "保存" }}
+                </button>
+            </div>
+        </Modal>
+    }
+}
+
+/// 批量导入科目：粘贴 → 预览（新增/跳过/失败）→ 确认写入。
+/// 规格：`docs/spec/master-data/account_bulk_import.md`。
+#[component]
+fn AccountImportModal(
+    open: ReadSignal<bool>,
+    set_open: WriteSignal<bool>,
+    on_imported: Callback<()>,
+) -> impl IntoView {
+    let (text, set_text) = signal(String::new());
+    let (rows, set_rows) = signal(Vec::<ipc::AccountImportRow>::new());
+    let (report, set_report) = signal(Option::<ipc::AccountImportReport>::None);
+    let (error, set_error) = signal(Option::<String>::None);
+    let (busy, set_busy) = signal(false);
+
+    let close = move |_| {
+        set_open.set(false);
+        set_error.set(None);
+        set_report.set(None);
+    };
+
+    let on_preview = move |_| {
+        let content = text.get();
+        set_error.set(None);
+        set_report.set(None);
+        set_busy.set(true);
+        leptos::task::spawn_local(async move {
+            let res = ipc::preview_account_import(content).await;
+            set_busy.set(false);
+            match res {
+                Ok(list) => set_rows.set(list),
+                Err(e) => set_error.set(Some(e)),
+            }
+        });
+    };
+
+    let on_confirm = move |_| {
+        let content = text.get();
+        set_error.set(None);
+        set_busy.set(true);
+        leptos::task::spawn_local(async move {
+            let res = ipc::import_accounts(content).await;
+            set_busy.set(false);
+            match res {
+                Ok(r) => {
+                    set_rows.set(Vec::new());
+                    set_report.set(Some(r));
+                    on_imported.run(());
+                }
+                Err(e) => set_error.set(Some(e)),
+            }
+        });
+    };
+
+    let ready_count = move || rows.get().iter().filter(|r| r.error.is_none()).count();
+    let bad_count = move || rows.get().iter().filter(|r| r.error.is_some()).count();
+
+    view! {
+        <Modal
+            open=open
+            title="批量导入科目"
+            size=Some("lg")
+            on_close=Callback::new(close)
+        >
+            <div class="modal-form">
+                <div class="form-field">
+                    <label class="form-label">
+                        "从金蝶/Excel 粘贴科目表：每行「编码 名称 [类别] [方向]」，支持 Tab / 逗号 / 空格分隔"
+                    </label>
+                    <textarea
+                        class="form-textarea"
+                        rows="8"
+                        placeholder="1001 库存现金 资产 借\n1002 银行存款 资产 借\n6602.03 财务费用-手续费 损益 借"
+                        prop:value=text
+                        on:input=move |ev| set_text.set(event_target_value(&ev))
+                    ></textarea>
+                </div>
+
+                <Show when=move || error.get().is_some()>
+                    <div class="login-error">{move || error.get().unwrap_or_default()}</div>
+                </Show>
+
+                <Show when=move || !rows.get().is_empty()>
+                    <div class="text-12 text-secondary">
+                        {move || format!(
+                            "可导入 {} 条 · 非法 {} 条（库内已存在或批内重复的编码在确认后计为跳过）",
+                            ready_count(),
+                            bad_count(),
+                        )}
+                    </div>
+                    <div class="card" style="max-height:240px;overflow:auto">
+                        <table class="data-table" style="border:none">
+                            <thead>
+                                <tr>
+                                    <th>"行"</th>
+                                    <th>"编码"</th>
+                                    <th>"名称"</th>
+                                    <th>"类别"</th>
+                                    <th>"方向"</th>
+                                    <th>"校验"</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {move || {
+                                    rows.get()
+                                        .into_iter()
+                                        .map(|row| {
+                                            let bad = row.error.is_some();
+                                            let status = row
+                                                .error
+                                                .clone()
+                                                .unwrap_or_else(|| "可导入".to_string());
+                                            view! {
+                                                <tr>
+                                                    <td>{row.line_no}</td>
+                                                    <td class="text-num">{row.code}</td>
+                                                    <td>{row.name}</td>
+                                                    <td>{type_label(&row.account_type)}</td>
+                                                    <td>{direction_label(&row.balance_direction)}</td>
+                                                    <td class=if bad {
+                                                        "text-danger"
+                                                    } else {
+                                                        "text-tertiary"
+                                                    }>{status}</td>
+                                                </tr>
+                                            }
+                                        })
+                                        .collect_view()
+                                }}
+                            </tbody>
+                        </table>
+                    </div>
+                </Show>
+
+                <Show when=move || report.get().is_some()>
+                    {move || {
+                        let r = report.get().unwrap_or_default();
+                        let summary = format!(
+                            "已新增 {} 条 · 跳过 {} 条（编码已存在）· 失败 {} 条",
+                            r.added.len(),
+                            r.skipped.len(),
+                            r.failed.len(),
+                        );
+                        let lines: Vec<String> = r
+                            .failed
+                            .iter()
+                            .map(|f| format!("第 {} 行：{}（{}）", f.line_no, f.reason, f.raw))
+                            .collect();
+                        let has_failed = !lines.is_empty();
+                        view! {
+                            <div class="card p-3">
+                                <div class="text-13">{summary}</div>
+                                <Show when=move || has_failed>
+                                    <ul class="text-12 text-danger">
+                                        {lines
+                                            .iter()
+                                            .map(|line| {
+                                                let line = line.clone();
+                                                view! { <li>{line}</li> }
+                                            })
+                                            .collect_view()}
+                                    </ul>
+                                </Show>
+                            </div>
+                        }
+                    }}
+                </Show>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" type="button" on:click=move |_| close(())>
+                    "关闭"
+                </button>
+                <button
+                    class="btn btn-outline"
+                    type="button"
+                    disabled=busy
+                    on:click=on_preview
+                >
+                    "预览"
+                </button>
+                <button
+                    class="btn btn-primary"
+                    type="button"
+                    disabled=move || busy.get() || rows.get().iter().all(|r| r.error.is_some())
+                    on:click=on_confirm
+                >
+                    {move || if busy.get() { "处理中…" } else { "确认导入" }}
                 </button>
             </div>
         </Modal>

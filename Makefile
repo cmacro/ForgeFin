@@ -25,6 +25,10 @@ watch-css:
 check:
 	cargo check
 
+# 自动化测试只跑 src-tauri 的 lib 测试（前端页面由人工按 docs/spec 走查）
+test:
+	cargo test -p forgefin
+
 dev:
 	cargo tauri dev
 
@@ -79,6 +83,7 @@ help:
 	@echo "  make build-css    - 编译 Tailwind CSS"
 	@echo "  make watch-css    - 监听并编译 CSS"
 	@echo "  make check       - 快速检查代码编译正确性"
+	@echo "  make test        - 运行 src-tauri 自动化测试 (cargo test -p forgefin)"
 	@echo "  make dev          - 启动 Tauri 全量开发环境"
 	@echo "  make build        - 编译发布版本"
 	@echo "  make db-init      - 初始化 SQLite 数据库"

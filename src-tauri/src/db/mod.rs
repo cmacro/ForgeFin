@@ -1,8 +1,10 @@
+pub mod account_import;
 pub mod backup;
 pub mod company;
 pub mod company_reg;
 pub mod schema;
 pub mod system;
+pub mod voucher_generation;
 
 use std::collections::HashMap;
 use std::fs;
@@ -162,4 +164,17 @@ impl Drop for DbState {
     fn drop(&mut self) {
         self.close_all();
     }
+}
+
+/// 测试用内存公司库：内存 SQLite + 完整公司库表结构 + 外键约束。
+///
+/// 仅供 `#[cfg(test)]` 单元测试使用，生产代码一律走 [`DbState::company`]。
+/// 初始化失败直接 panic —— 测试环境的准备失败没有降级价值。
+#[cfg(test)]
+pub fn test_db() -> Connection {
+    let conn = Connection::open_in_memory().expect("打开内存数据库失败");
+    conn.execute_batch("PRAGMA foreign_keys = ON;")
+        .expect("启用外键失败");
+    schema::init_company(&conn).expect("初始化公司库表结构失败");
+    conn
 }

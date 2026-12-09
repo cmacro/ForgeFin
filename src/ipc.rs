@@ -395,6 +395,189 @@ pub async fn list_accounts() -> Result<Vec<Account>, String> {
     invoke("list_accounts_cmd", &()).await
 }
 
+// ---------------------------------------------------------------------
+// 科目批量导入（docs/spec/master-data/account_bulk_import.md）
+// ---------------------------------------------------------------------
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AccountImportRow {
+    pub line_no: usize,
+    pub raw: String,
+    pub code: String,
+    pub name: String,
+    pub account_type: String,
+    pub balance_direction: String,
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AccountImportFailure {
+    pub line_no: usize,
+    pub raw: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct AccountImportReport {
+    pub added: Vec<String>,
+    pub skipped: Vec<String>,
+    pub failed: Vec<AccountImportFailure>,
+}
+
+pub async fn preview_account_import(text: String) -> Result<Vec<AccountImportRow>, String> {
+    invoke(
+        "preview_account_import_cmd",
+        &serde_json::json!({ "text": text }),
+    )
+    .await
+}
+
+pub async fn import_accounts(text: String) -> Result<AccountImportReport, String> {
+    invoke("import_accounts_cmd", &serde_json::json!({ "text": text })).await
+}
+
+// ---------------------------------------------------------------------
+// 出凭证（docs/spec/voucher/summary_to_voucher.md）
+// ---------------------------------------------------------------------
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SummaryVoucherRequest {
+    pub date_from: String,
+    pub date_to: String,
+    pub force_regenerate: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoucherLine {
+    pub account_code: String,
+    pub account_name: String,
+    /// 分（整数文本）
+    pub debit: String,
+    pub credit: String,
+    pub summary: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PreviewVoucher {
+    pub summary_id: i64,
+    pub summary_date: String,
+    pub summary_text: String,
+    pub project: String,
+    pub direction: String,
+    pub lines: Vec<VoucherLine>,
+    pub balanced: bool,
+    pub unmapped: bool,
+    pub already_generated: bool,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct UnmappedProject {
+    pub project: String,
+    pub direction: String,
+    pub count: usize,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PreviewReport {
+    pub vouchers: Vec<PreviewVoucher>,
+    pub unmapped: Vec<UnmappedProject>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GeneratedVoucher {
+    pub summary_id: i64,
+    pub voucher_id: String,
+    pub voucher_no: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SkippedSummary {
+    pub summary_id: i64,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WarningItem {
+    pub summary_id: i64,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ErrorItem {
+    pub summary_id: i64,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct GenerateReport {
+    pub generated: Vec<GeneratedVoucher>,
+    pub skipped: Vec<SkippedSummary>,
+    pub unmapped: Vec<UnmappedProject>,
+    pub warnings: Vec<WarningItem>,
+    pub errors: Vec<ErrorItem>,
+}
+
+pub async fn preview_summary_vouchers(
+    request: &SummaryVoucherRequest,
+) -> Result<PreviewReport, String> {
+    invoke(
+        "preview_summary_vouchers_cmd",
+        &serde_json::json!({ "request": request }),
+    )
+    .await
+}
+
+pub async fn generate_summary_vouchers(
+    request: &SummaryVoucherRequest,
+) -> Result<GenerateReport, String> {
+    invoke(
+        "generate_summary_vouchers_cmd",
+        &serde_json::json!({ "request": request }),
+    )
+    .await
+}
+
+pub async fn save_voucher_generation_settings(
+    cash_account_code: String,
+    fee_account_code: String,
+) -> Result<(), String> {
+    invoke(
+        "save_voucher_generation_settings_cmd",
+        &serde_json::json!({
+            "cashAccountCode": cash_account_code,
+            "feeAccountCode": fee_account_code,
+        }),
+    )
+    .await
+}
+
+pub async fn upsert_project_account_map(
+    direction: String,
+    project: String,
+    account_code: String,
+) -> Result<(), String> {
+    invoke(
+        "upsert_project_account_map_cmd",
+        &serde_json::json!({
+            "direction": direction,
+            "project": project,
+            "accountCode": account_code,
+        }),
+    )
+    .await
+}
+
+/// 分（整数文本）→ 元（两位小数文本）。界面统一走这里，避免各页面各写一套。
+pub fn cents_to_yuan(cents: &str) -> String {
+    let Ok(value) = cents.trim().parse::<i64>() else {
+        return cents.to_string();
+    };
+    let sign = if value < 0 { "-" } else { "" };
+    let abs = value.abs();
+    format!("{sign}{}.{:02}", abs / 100, abs % 100)
+}
+
 pub async fn create_account(input: &AccountInput) -> Result<Account, String> {
     invoke("create_account_cmd", &serde_json::json!({"input": input})).await
 }

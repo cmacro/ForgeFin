@@ -406,6 +406,31 @@ pub fn init_company(conn: &Connection) -> Result<(), String> {
         -- 企业通用手续费率表
         -- payment_method: debit_card / credit_card / wechat / alipay
         -- rate: 费率(百分比,如 0.5 表示 0.5%)
+        -- 出凭证：项目 → 科目映射（按公司，键 = direction + project）
+        -- 规格：docs/spec/voucher/summary_to_voucher.md
+        CREATE TABLE IF NOT EXISTS project_account_maps (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            direction     TEXT NOT NULL,      -- income | expense
+            project       TEXT NOT NULL,      -- 数据汇总.项目
+            account_id    TEXT NOT NULL,
+            account_code  TEXT NOT NULL,
+            account_name  TEXT NOT NULL,
+            updated_at    TEXT NOT NULL,
+            UNIQUE (direction, project)
+        );
+
+        -- 出凭证：公司级收付款科目与手续费科目（单行）
+        CREATE TABLE IF NOT EXISTS voucher_generation_settings (
+            id                INTEGER PRIMARY KEY CHECK (id = 1),
+            cash_account_id   TEXT NOT NULL,
+            cash_account_code TEXT NOT NULL,
+            cash_account_name TEXT NOT NULL,
+            fee_account_id    TEXT NOT NULL,
+            fee_account_code  TEXT NOT NULL,
+            fee_account_name  TEXT NOT NULL,
+            updated_at        TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS fee_rates (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             payment_method  TEXT NOT NULL,

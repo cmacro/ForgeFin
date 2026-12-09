@@ -1,5 +1,6 @@
 mod commands;
 mod db;
+mod money;
 
 use commands::*;
 use db::DbState;
@@ -39,6 +40,8 @@ pub fn run() {
             account::create_account_cmd,
             account::update_account_cmd,
             account::delete_account_cmd,
+            account::preview_account_import_cmd,
+            account::import_accounts_cmd,
             // contacts
             contact::list_contacts_cmd,
             contact::create_contact_cmd,
@@ -77,6 +80,10 @@ pub fn run() {
             order_flow::list_order_flows_cmd,
             order_flow::get_order_flow_cmd,
             // data summary (独立表)
+            voucher_generation::preview_summary_vouchers_cmd,
+            voucher_generation::generate_summary_vouchers_cmd,
+            voucher_generation::save_voucher_generation_settings_cmd,
+            voucher_generation::upsert_project_account_map_cmd,
             data_summary::list_data_summaries_cmd,
             data_summary::get_data_summary_cmd,
             data_summary::create_data_summary_cmd,

@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use rusqlite::OptionalExtension;
-use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -10,11 +9,7 @@ use crate::commands::raw::{
 };
 use crate::commands::session::SessionState;
 use crate::db::DbState;
-
-fn cents_to_yuan(cents: i64) -> String {
-    let d = Decimal::new(cents, 2);
-    format!("{:.2}", d)
-}
+use crate::money::cents_to_yuan;
 
 // =====================================================================
 // 数据结构

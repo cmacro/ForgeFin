@@ -733,14 +733,21 @@ pub fn next_voucher_no(
     // 解析年月,失败则用当前年月。
     let (year, month) = parse_year_month(voucher_date);
     let like = format!("{prefix}-{year}-{month:02}-%");
-    let count: i32 = conn
+    // 取「已有最大序号 + 1」而不是 COUNT + 1：删除草稿（如重新生成）会留下空号，
+    // 用 COUNT 会撞回已存在的号，UNIQUE(voucher_no) 直接失败。
+    // `like` 以 '%' 结尾，'%' 所在位置即序号的起始位置（SQLite substr 按字符计数）。
+    let seq_start = like.chars().count() as i64;
+    let max_seq: Option<i64> = conn
         .query_row(
-            "SELECT COUNT(*) FROM vouchers WHERE voucher_no LIKE ?1",
-            params![like],
+            "SELECT MAX(CAST(substr(voucher_no, ?2) AS INTEGER)) FROM vouchers WHERE voucher_no LIKE ?1",
+            params![like, seq_start],
             |row| row.get(0),
         )
         .map_err(|e| format!("生成凭证字号失败: {e}"))?;
-    Ok(format!("{prefix}-{year}-{month:02}-{:04}", count + 1))
+    Ok(format!(
+        "{prefix}-{year}-{month:02}-{:04}",
+        max_seq.unwrap_or(0) + 1
+    ))
 }
 
 fn parse_year_month(date: &str) -> (i32, u32) {

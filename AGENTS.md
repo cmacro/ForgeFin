@@ -118,6 +118,8 @@ The following skills must be applied based on the task type.
 | Layout Design | forgefin-layout-patterns, forgefin-ui-principles | Apply standard ForgeFin page structures and navigation patterns |
 | Financial Logic / UI | forgefin-financial-workflows, forgefin-ui-principles | Implement accounting workflows and financial user experiences |
 | Theme / Styling | forgefin-theme-system | Manage design tokens, themes, colors, and density modes |
+| Flowchart / Diagram | mermaid-diagrams | Author Mermaid flowcharts, sequence, class, ERD, C4 and architecture diagrams (syntax reference: `references/flowcharts.md`) |
+| Markdown with Diagrams | markdown-mermaid-writing | House style for docs that embed diagrams: rendering/version checks, accessibility, and document templates |
 
 ---
 

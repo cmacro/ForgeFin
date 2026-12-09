@@ -3,6 +3,7 @@ use lucide_leptos::{Pen, Plus, Settings2, Trash};
 
 use crate::components::layout::modal::Modal;
 use crate::components::table::pagination::Pagination;
+use crate::components::voucher::generation_modal::SummaryVoucherModal;
 use crate::ipc::{self, DataSummaryInput, DataSummaryPage, DataSummaryRecord, FeeRate};
 
 const PAGE_SIZE: i32 = 50;
@@ -57,6 +58,7 @@ pub fn DataSummary() -> impl IntoView {
     let (error, set_error) = signal(Option::<String>::None);
 
     let (rate_open, set_rate_open) = signal(false);
+    let (gen_open, set_gen_open) = signal(false);
 
     let open_new = move || {
         set_editing.set(None);
@@ -91,6 +93,15 @@ pub fn DataSummary() -> impl IntoView {
                     <button class="btn btn-primary" on:click=move |_| open_new()>
                         <Plus size=14 />
                         "新增汇总"
+                    </button>
+                    <button
+                        class="btn btn-outline"
+                        on:click=move |_| {
+                            set_error.set(None);
+                            set_gen_open.set(true);
+                        }
+                    >
+                        "按期间出凭证"
                     </button>
                 </div>
                 <div class="action-bar-group">
@@ -234,6 +245,11 @@ pub fn DataSummary() -> impl IntoView {
             on_saved=Callback::new(move |_| refresh())
         />
         <FeeRateModal open=rate_open set_open=set_rate_open />
+        <SummaryVoucherModal
+            open=gen_open
+            set_open=set_gen_open
+            on_generated=Callback::new(move |_| refresh())
+        />
     }
 }
 

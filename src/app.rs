@@ -63,6 +63,7 @@ fn LoadingScreen() -> impl IntoView {
 #[component]
 fn MainShell() -> impl IntoView {
     let nav = NavState::new();
+    provide_context(nav);
     let active = nav.active;
     let children = move || {
         let key = active.get();
