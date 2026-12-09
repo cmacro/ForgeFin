@@ -579,6 +579,13 @@
     height: 28px;
     padding: 0 10px;
     font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* 导入时间固定单行:19 字符等宽（列宽 172px）+ 左右 10px 内边距，余量充足。 */
+  .import-hist .hist-time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .batch-no {

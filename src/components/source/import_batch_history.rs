@@ -99,7 +99,7 @@ pub fn ImportBatchHistory(
                                     <th class="data-table-num" style="width:78px">"总行数"</th>
                                     <th class="data-table-num" style="width:66px">"成功"</th>
                                     <th class="data-table-num" style="width:66px">"失败"</th>
-                                    <th style="width:158px">"导入时间"</th>
+                                    <th style="width:172px">"导入时间"</th>
                                     <th style="width:132px">"操作"</th>
                                 </tr>
                             </thead>
@@ -158,7 +158,7 @@ fn BatchRow(batch: ImportBatch, on_view: Callback<ImportBatch>) -> impl IntoView
             <td class="data-table-num" class:text-danger=move || { failed > 0 }>
                 {failed}
             </td>
-            <td class="mono text-tertiary">{batch.imported_at.clone()}</td>
+            <td class="mono text-tertiary hist-time">{batch.imported_at.clone()}</td>
             <td>
                 <div class="ops">
                     <button
