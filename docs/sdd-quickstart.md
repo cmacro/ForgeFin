@@ -18,6 +18,7 @@
 | 领域术语怎么叫 | `CONTEXT.md`（协作语言一节；唯一术语表） |
 | UI 视觉基准 | `docs/uidesign/DESIGN.md`、`docs/uidesign/tokens.css` |
 | 某个决定为什么这么定 | `docs/adr/` |
+| 接手一个功能并在另一台机器上开工 | `docs/handoff/YYYYMMDD_<feature>.md`（环境、顺序、禁区、验证命令） |
 | 已交付了什么 | `docs/changelogs/YYYYMMDD_*.md` |
 | Agent 的 skill 该用哪个 | `docs/analysis/agent-skill-adoption.md` 第 4–5 节 |
 
@@ -63,14 +64,18 @@
 - 页面必须落在 `src/pages/`，复用组件落 `src/components/`。
 - 前端页面**不写**自动化测试；验收靠人工按 `docs/spec/` 的清单走查。
 
-## 4. 当前阻塞：测试先行票
+## 4. 测试基础设施：已就绪（2026-12-08）
 
-`TODO.md` 的 `Phase 0.0` 四张票（`[dev-dependencies]` → `Makefile: test` → `db::test_db()` → 首个红绿示范）全部完成前：
+`TODO.md` 的 `Phase 0.0` 前五张票已完成，`tdd` 可用：
 
-- 测试优先（tdd）视为**不可用**，不得声称「测试已覆盖」；
-- 任何需要「先有测试」的功能，先做 0.0.1–0.0.4。
+- `0.0.1` `src-tauri/Cargo.toml` 的 `[dev-dependencies]`：`rstest`、`tempfile`。
+- `0.0.2` `make test` → `cargo test -p forgefin`。
+- `0.0.3` `db::test_db()`：内存 SQLite + 完整公司库表结构（`#[cfg(test)]`，仅单元测试可见）。
+- `0.0.4` 首个红绿闭环：`money::{cents_to_yuan, cents_to_decimal}`（金额 2 位小数、无浮点尾差）。
+- `0.0.5` 修复既有红测试：`raw.rs` 样本目录改指周切片；`confirm_balance` 隔离测试改查 `order_flows.status`。
 
-现状：全仓仅 `src-tauri/src/commands/raw.rs` 有一个 `#[cfg(test)]`；无 `[dev-dependencies]`、无 `Makefile: test`、无 CI。
+现状：`make test` 35 passed / 2 ignored（`0.0.6`、`0.0.7` 两条已知缺陷，见 `TODO.md`）。无 CI。
+仍成立的红线：**不得声称「测试已覆盖」**——自动化只覆盖 `src-tauri` 的纯逻辑与 SQL，页面靠人工走查 `docs/spec/`。
 
 ## 4.1 流程所依赖的 skill 已在库
 
@@ -92,4 +97,5 @@
 - Phase 1：`1.1`–`1.5` 已完成；`1.6` 缺反审核后端命令；`1.7` 只有浏览器打印，无打印模板。
 - 页面：`src/pages/` 9 个，仅 `financial/general_ledger.rs` 仍为 Placeholder。
 - Phase 2 已部分实现（银行流水导入、订单流水、数据汇总、对账），未对账，别按旧状态施工。
-- 测试：0。changelog：3 份，落后于实际交付。
+- 测试：`make test` 35 passed / 2 ignored（`Phase 0.0` 已通，`tdd` 可用）。
+- Changelog：`docs/changelogs/` 已补齐至 2026-12-08。
