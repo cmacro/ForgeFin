@@ -110,3 +110,31 @@ pub fn import_accounts_cmd(
         .ok_or_else(|| "公司库未初始化".to_string())?;
     account_import::import_accounts(conn, &rows)
 }
+
+/// 弹系统文件对话框选一个科目表文本文件（.tsv / .csv / .txt），读成文本返回。
+///
+/// 读取与编码校验在 `account_import::read_account_text` 里，命令只负责选文件，
+/// 这样校验逻辑可以单测，不依赖 GUI。
+#[derive(serde::Serialize)]
+pub struct AccountFilePayload {
+    pub path: String,
+    pub text: String,
+}
+
+#[tauri::command]
+pub async fn pick_account_file_cmd(app: tauri::AppHandle) -> Result<AccountFilePayload, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("科目表文本", &["tsv", "csv", "txt"])
+        .blocking_pick_file()
+        .ok_or_else(|| "用户取消了选择".to_string())?;
+
+    let path = std::path::PathBuf::from(picked.to_string());
+    let text = account_import::read_account_text(&path)?;
+    Ok(AccountFilePayload {
+        path: path.display().to_string(),
+        text,
+    })
+}

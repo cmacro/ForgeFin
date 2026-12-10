@@ -449,6 +449,7 @@ fn AccountImportModal(
     on_imported: Callback<()>,
 ) -> impl IntoView {
     let (text, set_text) = signal(String::new());
+    let (file_name, set_file_name) = signal(Option::<String>::None);
     let (rows, set_rows) = signal(Vec::<ipc::AccountImportRow>::new());
     let (report, set_report) = signal(Option::<ipc::AccountImportReport>::None);
     let (error, set_error) = signal(Option::<String>::None);
@@ -472,6 +473,34 @@ fn AccountImportModal(
                 Ok(list) => set_rows.set(list),
                 Err(e) => set_error.set(Some(e)),
             }
+        });
+    };
+
+    // 选文件 → 读文本 → 直接预览（少点一次按钮）
+    let on_pick_file = move |_| {
+        set_error.set(None);
+        set_report.set(None);
+        set_busy.set(true);
+        leptos::task::spawn_local(async move {
+            match ipc::pick_account_file().await {
+                Ok(payload) => {
+                    let name = payload
+                        .path
+                        .rsplit(['/', '\\'])
+                        .next()
+                        .unwrap_or(&payload.path)
+                        .to_string();
+                    set_text.set(payload.text.clone());
+                    set_file_name.set(Some(name));
+                    match ipc::preview_account_import(payload.text).await {
+                        Ok(list) => set_rows.set(list),
+                        Err(e) => set_error.set(Some(e)),
+                    }
+                }
+                Err(e) if e.contains("取消") => {}
+                Err(e) => set_error.set(Some(e)),
+            }
+            set_busy.set(false);
         });
     };
 
@@ -504,14 +533,30 @@ fn AccountImportModal(
             on_close=Callback::new(close)
         >
             <div class="modal-form">
+                <div class="flex items-center gap-2">
+                    <button
+                        class="btn btn-secondary"
+                        type="button"
+                        prop:disabled=move || busy.get()
+                        on:click=on_pick_file
+                    >
+                        "从文件导入 (.tsv / .csv)"
+                    </button>
+                    <Show when=move || file_name.get().is_some()>
+                        <span class="text-12 text-secondary">
+                            {move || format!("已载入：{}", file_name.get().unwrap_or_default())}
+                        </span>
+                    </Show>
+                </div>
+
                 <div class="form-field">
                     <label class="form-label">
-                        "从金蝶/Excel 粘贴科目表：每行「编码 名称 [类别] [方向]」，支持 Tab / 逗号 / 空格分隔"
+                        "从金蝶「科目余额表」整行粘贴即可：表头与合计行自动跳过，金额列自动忽略；只需「科目代码 + 科目名称」两列也支持"
                     </label>
                     <textarea
                         class="form-textarea"
                         rows="8"
-                        placeholder="1001 库存现金 资产 借\n1002 银行存款 资产 借\n6602.03 财务费用-手续费 损益 借"
+                        placeholder="期间\t科目代码\t科目名称\n9\t1001\t库存现金\n9\t1002\t银行存款\n9\t100201\t民生银行某支行"
                         prop:value=text
                         on:input=move |ev| set_text.set(event_target_value(&ev))
                     ></textarea>

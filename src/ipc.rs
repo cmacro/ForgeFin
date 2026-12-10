@@ -436,6 +436,17 @@ pub async fn import_accounts(text: String) -> Result<AccountImportReport, String
     invoke("import_accounts_cmd", &serde_json::json!({ "text": text })).await
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct AccountFilePayload {
+    pub path: String,
+    pub text: String,
+}
+
+/// 弹系统文件对话框选科目表文本文件（.tsv / .csv / .txt，仅 UTF-8）。
+pub async fn pick_account_file() -> Result<AccountFilePayload, String> {
+    invoke("pick_account_file_cmd", &()).await
+}
+
 // ---------------------------------------------------------------------
 // 出凭证（docs/spec/voucher/summary_to_voucher.md）
 // ---------------------------------------------------------------------

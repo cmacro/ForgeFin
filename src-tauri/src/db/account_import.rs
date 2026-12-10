@@ -4,6 +4,7 @@
 //! 只新增、不覆盖；层级由编码前缀推断；末级标记自动重算。
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -88,7 +89,57 @@ fn validate_code(code: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// 纯解析，不触库。空行忽略；非法行保留并带 `error`。
+/// 表头 / 合计行里的固定词：命中就静默跳过，不计入失败。
+const NOISE_WORDS: [&str; 8] = [
+    "期间",
+    "科目代码",
+    "科目名称",
+    "科目",
+    "合计",
+    "小计",
+    "总计",
+    "币别",
+];
+
+/// 形如科目编码：只含数字与小数点、至少 4 位、不以点开头或结尾。
+fn looks_like_code(field: &str) -> bool {
+    field.len() >= 4
+        && !field.starts_with('.')
+        && !field.ends_with('.')
+        && field.chars().all(|c| c.is_ascii_digit() || c == '.')
+        && field.chars().any(|c| c.is_ascii_digit())
+}
+
+/// 形如金额：只含数字、小数点、千分位逗号或负号。
+fn looks_like_amount(field: &str) -> bool {
+    !field.is_empty()
+        && field
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-'))
+        && field.chars().any(|c| c.is_ascii_digit())
+}
+
+/// 按编码首位推断类别（行内没写类别时用）。
+///
+/// 金蝶「科目余额表」不带类别列，只能靠编码规则：
+/// `1` 资产、`2` 负债、`3` 权益、`4` 成本（企业会计准则）、
+/// `5` 损益（小企业会计准则）、`6` 损益（企业会计准则）。
+fn guess_account_type(code: &str) -> Option<&'static str> {
+    match code.chars().next()? {
+        '1' => Some("asset"),
+        '2' => Some("liability"),
+        '3' => Some("equity"),
+        '4' => Some("cost"),
+        '5' | '6' => Some("profit_loss"),
+        _ => None,
+    }
+}
+
+/// 纯解析，不触库。空行 / 表头 / 合计行忽略；非法行保留并带 `error`。
+///
+/// 兼容金蝶「科目余额表」整行粘贴：编码从**前三个字段**里找（第一列常是「期间」），
+/// 名称取编码之后的连续字段，遇到金额列即停——因此
+/// `9 / 1001 / 库存现金 / 672784.71 / …` 能正确解析。
 pub fn parse_account_lines(text: &str) -> Vec<ParsedAccountRow> {
     let mut rows = Vec::new();
     for (idx, raw_line) in text.lines().enumerate() {
@@ -101,8 +152,27 @@ pub fn parse_account_lines(text: &str) -> Vec<ParsedAccountRow> {
         if fields.is_empty() {
             continue;
         }
-        let code = fields[0].clone();
-        let mut rest: Vec<String> = fields[1..].to_vec();
+
+        // 表头 / 合计行：命中固定词直接跳过，避免污染「失败」列表
+        let is_noise = fields.iter().any(|f| {
+            let compact: String = f.chars().filter(|c| !c.is_whitespace()).collect();
+            NOISE_WORDS.contains(&compact.as_str())
+        });
+        if is_noise {
+            continue;
+        }
+
+        let code_index = fields
+            .iter()
+            .take(3)
+            .position(|f| looks_like_code(f))
+            .unwrap_or(0);
+        let code = fields[code_index].clone();
+        let mut rest: Vec<String> = fields[code_index + 1..]
+            .iter()
+            .take_while(|f| !looks_like_amount(f))
+            .cloned()
+            .collect();
 
         // 从尾部最多剥两个词，识别「类别」「方向」；要求剩下至少一个词才是名称，
         // 避免把名字本身叫「成本」的科目误判成类别。
@@ -138,14 +208,50 @@ pub fn parse_account_lines(text: &str) -> Vec<ParsedAccountRow> {
         rows.push(ParsedAccountRow {
             line_no,
             raw: raw.to_string(),
+            account_type: account_type
+                .or_else(|| guess_account_type(&code))
+                .unwrap_or("asset")
+                .to_string(),
+            balance_direction: balance_direction.unwrap_or("auto").to_string(),
             code,
             name,
-            account_type: account_type.unwrap_or("asset").to_string(),
-            balance_direction: balance_direction.unwrap_or("auto").to_string(),
             error,
         });
     }
     rows
+}
+
+/// 科目表文本文件的体积上限：真实科目表几百行，5 MB 已经远超合理范围。
+pub const MAX_ACCOUNT_FILE_BYTES: u64 = 5 * 1024 * 1024;
+
+/// 读取科目表文本文件（`.tsv` / `.csv` / `.txt`），只接受 UTF-8。
+///
+/// 拒绝而非猜测：金蝶导出的 CSV 默认是 GBK，静默按错误编码解码会得到乱码科目名，
+/// 比直接报错危险得多，因此这里只做校验并把处置办法写进错误信息。
+pub fn read_account_text(path: &Path) -> Result<String, String> {
+    let meta =
+        std::fs::metadata(path).map_err(|e| format!("打不开文件 {}：{e}", path.display()))?;
+    if !meta.is_file() {
+        return Err(format!("不是文件：{}", path.display()));
+    }
+    if meta.len() > MAX_ACCOUNT_FILE_BYTES {
+        return Err(format!(
+            "文件过大（{} KB），科目表文本不应超过 {} MB",
+            meta.len() / 1024,
+            MAX_ACCOUNT_FILE_BYTES / 1024 / 1024
+        ));
+    }
+
+    let bytes = std::fs::read(path).map_err(|e| format!("读取文件失败：{e}"))?;
+    if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
+        return Err("文件是 UTF-16 编码，请另存为「UTF-8」后再导入".to_string());
+    }
+    let text = String::from_utf8(bytes).map_err(|_| {
+        "文件不是 UTF-8 编码。金蝶导出的 CSV 多为 GBK：请在 Excel/金蝶里「另存为」\
+         UTF-8 编码的 CSV 或 TSV 后再导入"
+            .to_string()
+    })?;
+    Ok(text.trim_start_matches('\u{feff}').to_string())
 }
 
 /// 写入科目表：只新增、不覆盖，父级按编码前缀推断，末级标记重算。
@@ -351,7 +457,134 @@ mod tests {
         let rows = parse_account_lines("5001 成本");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].name, "成本", "单词名称不应被当成类别");
-        assert_eq!(rows[0].account_type, "asset");
+        assert_eq!(
+            rows[0].account_type, "profit_loss",
+            "5 开头按小企业会计准则推断为损益类"
+        );
+    }
+
+    #[test]
+    fn parses_full_kingdee_balance_sheet_row() {
+        // 金蝶「科目余额表」整行粘贴：期间、科目代码、科目名称、期初/本期/期末金额
+        let rows = parse_account_lines("9\t1001\t库存现金\t672784.71\t109531\t672784.71\n");
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        let row = &rows[0];
+        assert_eq!(row.code, "1001");
+        assert_eq!(row.name, "库存现金", "金额列不得混进名称");
+        assert!(row.error.is_none(), "{:?}", row.error);
+    }
+
+    #[test]
+    fn skips_header_and_total_rows() {
+        let text = "期间\t科目代码\t科目名称\n\
+                    9\t1001\t库存现金\n\
+                    9\t\t合   计\n";
+        let rows = parse_account_lines(text);
+        assert_eq!(rows.len(), 1, "表头与合计行应静默跳过: {rows:?}");
+        assert_eq!(rows[0].code, "1001");
+    }
+
+    #[test]
+    fn reads_utf8_file_and_strips_bom() {
+        let dir = tempfile::tempdir().expect("临时目录");
+        let path = dir.path().join("accounts.tsv");
+        std::fs::write(
+            &path,
+            "\u{feff}期间\t科目代码\t科目名称\n9\t1001\t库存现金\n",
+        )
+        .expect("写入");
+
+        let text = read_account_text(&path).expect("读取失败");
+        assert!(!text.starts_with('\u{feff}'), "BOM 应被剥掉");
+        let rows = parse_account_lines(&text);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].code, "1001");
+    }
+
+    #[test]
+    fn rejects_non_utf8_file_with_encoding_hint() {
+        let dir = tempfile::tempdir().expect("临时目录");
+        let path = dir.path().join("gbk.csv");
+        // GBK 编码的「库存现金」
+        std::fs::write(&path, [0xBF, 0xE2, 0xB4, 0xE6, 0xCF, 0xD6, 0xBD, 0xF0]).expect("写入");
+
+        let err = read_account_text(&path).expect_err("应拒绝非 UTF-8");
+        assert!(err.contains("UTF-8"), "{err}");
+        assert!(err.contains("GBK"), "错误信息应给出处置办法: {err}");
+    }
+
+    #[test]
+    fn rejects_oversized_account_file() {
+        let dir = tempfile::tempdir().expect("临时目录");
+        let path = dir.path().join("huge.tsv");
+        std::fs::write(&path, vec![b'1'; (MAX_ACCOUNT_FILE_BYTES + 1) as usize]).expect("写入");
+
+        let err = read_account_text(&path).expect_err("应拒绝超大文件");
+        assert!(err.contains("过大"), "{err}");
+    }
+
+    #[test]
+    fn reads_real_kingdee_fixture_from_disk() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("无父目录")
+            .join("tests/sample_data/accounts/202609_kingdee_accounts.tsv");
+        let text = read_account_text(&path).expect("读取样表失败");
+        assert_eq!(parse_account_lines(&text).len(), 86);
+    }
+
+    #[test]
+    fn imports_real_kingdee_account_sheet_fixture() {
+        // 脱敏后的真实科目余额表（2026-09，月满悦）：只保留 期间/科目代码/科目名称
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("CARGO_MANIFEST_DIR 无父目录")
+            .join("tests/sample_data/accounts/202609_kingdee_accounts.tsv");
+        let text = std::fs::read_to_string(&path).expect("读取科目样表失败");
+
+        let rows = parse_account_lines(&text);
+        let failures: Vec<&ParsedAccountRow> = rows.iter().filter(|r| r.error.is_some()).collect();
+        assert!(failures.is_empty(), "不应有解析失败行: {failures:?}");
+
+        let conn = test_db();
+        let report = import_accounts(&conn, &rows).expect("导入失败");
+        assert_eq!(
+            report.added.len(),
+            86,
+            "样表共 86 个科目: {:?}",
+            report.failed
+        );
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+
+        // 层级：1002 银行存款 → 100201 民生银行某支行
+        let bank_id = account_id(&conn, "1002");
+        let (bank_child_parent, _, bank_leaf) = account_row(&conn, "100201");
+        assert_eq!(bank_child_parent.as_deref(), Some(bank_id.as_str()));
+        assert_eq!(bank_leaf, 1);
+        let (_, _, bank_is_leaf) = account_row(&conn, "1002");
+        assert_eq!(bank_is_leaf, 0, "有子科目后不再是末级");
+
+        // 三级层级：221104 社会保险费 → 22110401 养老保险
+        let social_id = account_id(&conn, "221104");
+        let (pension_parent, _, pension_leaf) = account_row(&conn, "22110401");
+        assert_eq!(pension_parent.as_deref(), Some(social_id.as_str()));
+        assert_eq!(pension_leaf, 1);
+
+        // 类别按编码首位推断
+        let types = |code: &str| -> String {
+            conn.query_row(
+                "SELECT account_type FROM accounts WHERE code = ?1",
+                params![code],
+                |r| r.get(0),
+            )
+            .expect("查询类别失败")
+        };
+        assert_eq!(types("1001"), "asset");
+        assert_eq!(types("2203"), "liability");
+        assert_eq!(types("3103"), "equity");
+        assert_eq!(types("5401"), "profit_loss");
+        assert_eq!(types("5603"), "profit_loss");
     }
 
     #[test]

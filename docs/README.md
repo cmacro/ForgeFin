@@ -46,6 +46,7 @@
 | [docs/analysis/reporting-domain.md](analysis/reporting-domain.md) | 报表块域说明：范围边界 + 7 条块内不变量（供块内所有 spec 共用） |
 | `docs/spec/<block>/<feature>.md` | 功能规格目录（六个业务块：system / master-data / voucher / raw-data / banking / reporting），已有 `reporting/general_ledger.md` |
 | [docs/adr/0001-automated-coverage-boundary.md](adr/0001-automated-coverage-boundary.md) | ADR：自动化测试只覆盖 `src-tauri`，界面由人工按验收条件核对 |
+| [docs/reference/account_chart_2026-09.md](reference/account_chart_2026-09.md) | **科目表 2026-09（脱敏源）**：真实金蝶科目表的脱敏副本、结构树与人读规则；机器可读版在 `tests/sample_data/accounts/` |
 
 ---
 

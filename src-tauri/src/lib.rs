@@ -42,6 +42,7 @@ pub fn run() {
             account::delete_account_cmd,
             account::preview_account_import_cmd,
             account::import_accounts_cmd,
+            account::pick_account_file_cmd,
             // contacts
             contact::list_contacts_cmd,
             contact::create_contact_cmd,
