@@ -8,6 +8,7 @@ use crate::components::charts::kpi_card::{KpiAccent, KpiCard};
 use crate::components::form::search_form::{FieldKind, SearchField, SearchForm, SelectOption};
 use crate::components::layout::tabs::{TabItem, Tabs};
 use crate::components::table::pagination::Pagination;
+use crate::components::voucher::print_modal::VoucherPrintModal;
 use crate::ipc::{self, Voucher, VoucherFilter, VoucherPage};
 
 /// 凭证管理页(查询 + 表格 + 详情 + 审计)。
@@ -16,6 +17,7 @@ use crate::ipc::{self, Voucher, VoucherFilter, VoucherPage};
 #[component]
 pub fn VoucherManagement(#[prop(default = false)] audit_mode: bool) -> impl IntoView {
     let (page, set_page) = signal(1i32);
+    let (print_open, set_print_open) = signal(false);
     let (filter, set_filter) = signal(VoucherFilter {
         status: if audit_mode {
             Some("unaudited".to_string())
@@ -122,7 +124,7 @@ pub fn VoucherManagement(#[prop(default = false)] audit_mode: bool) -> impl Into
 
             <SummaryStats vouchers=vouchers />
 
-            <ActionBar />
+            <ActionBar on_print=Callback::new(move |_| set_print_open.set(true)) />
 
             <Show when=move || error.get().is_some()>
                 <div class="login-error">{move || error.get().unwrap_or_default()}</div>
@@ -163,6 +165,8 @@ pub fn VoucherManagement(#[prop(default = false)] audit_mode: bool) -> impl Into
                 />
             </div>
         </div>
+
+        <VoucherPrintModal open=print_open set_open=set_print_open />
     }
 }
 
@@ -282,7 +286,7 @@ fn SummaryStats(vouchers: LocalResource<Result<VoucherPage, String>>) -> impl In
 }
 
 #[component]
-fn ActionBar() -> impl IntoView {
+fn ActionBar(on_print: Callback<()>) -> impl IntoView {
     view! {
         <div class="action-bar">
             <div class="action-bar-group">
@@ -292,7 +296,10 @@ fn ActionBar() -> impl IntoView {
                 </button>
                 <ActionButton label="审核"><Check size=14 /></ActionButton>
                 <ActionButton label="反审核"><ArrowLeftRight size=14 /></ActionButton>
-                <ActionButton label="打印"><Printer size=14 /></ActionButton>
+                <button class="btn btn-outline" on:click=move |_| on_print.run(())>
+                    <Printer size=14 />
+                    "批量打印"
+                </button>
                 <ActionButton label="导出"><Upload size=14 /></ActionButton>
                 <ActionButton label="设置"><SlidersHorizontal size=14 /></ActionButton>
             </div>

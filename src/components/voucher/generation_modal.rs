@@ -47,6 +47,26 @@ pub fn SummaryVoucherModal(
     // 未映射项目 → 临时选中的科目编码（键 = `direction|project`）
     let (picked, set_picked) = signal(std::collections::HashMap::<String, String>::new());
     let (mapping_saved, set_mapping_saved) = signal(0_usize);
+    // 就地新增科目：当前正在为哪个未映射项目建科目（键同上）+ 新建表单字段
+    let (adding_key, set_adding_key) = signal(Option::<String>::None);
+    let (new_code, set_new_code) = signal(String::new());
+    let (new_name, set_new_name) = signal(String::new());
+    let (new_type, set_new_type) = signal("profit_loss".to_string());
+    let (new_dir, set_new_dir) = signal("debit".to_string());
+    let (creating, set_creating) = signal(false);
+
+    // 只保留可记账的科目：末级 + 启用。
+    let reload_leaf_accounts = move || {
+        leptos::task::spawn_local(async move {
+            if let Ok(list) = ipc::list_accounts().await {
+                let filtered: Vec<Account> = list
+                    .into_iter()
+                    .filter(|a| a.is_leaf && a.is_active)
+                    .collect();
+                set_leaf_accounts.set(filtered);
+            }
+        });
+    };
 
     // 打开时补默认期间（本月 1 号 → 今天），并加载可用作记账的末级科目。
     Effect::new(move |_| {
@@ -58,15 +78,7 @@ pub fn SummaryVoucherModal(
             set_date_from.set(from);
             set_date_to.set(to);
         }
-        leptos::task::spawn_local(async move {
-            if let Ok(list) = ipc::list_accounts().await {
-                let filtered: Vec<Account> = list
-                    .into_iter()
-                    .filter(|a| a.is_leaf && a.is_active)
-                    .collect();
-                set_leaf_accounts.set(filtered);
-            }
-        });
+        reload_leaf_accounts();
     });
 
     let close = move |_| {
@@ -179,6 +191,45 @@ pub fn SummaryVoucherModal(
                 Err(e) => set_error.set(Some(e)),
             }
             set_busy.set(false);
+        });
+    };
+
+    // 就地新建科目：编码/名称/类别/方向 → 建完立即出现在选择器里并自动选中（票 MVP-2.5）。
+    let on_create_account = move |_| {
+        let Some(key) = adding_key.get() else {
+            return;
+        };
+        let code = new_code.get().trim().to_string();
+        let name = new_name.get().trim().to_string();
+        if code.is_empty() || name.is_empty() {
+            set_error.set(Some("请填写科目编码与名称".to_string()));
+            return;
+        }
+        let input = ipc::AccountInput {
+            code,
+            name,
+            parent_id: None,
+            account_type: new_type.get(),
+            balance_direction: Some(new_dir.get()),
+            is_active: Some(true),
+            description: None,
+        };
+        set_creating.set(true);
+        set_error.set(None);
+        leptos::task::spawn_local(async move {
+            match ipc::create_account(&input).await {
+                Ok(acc) => {
+                    reload_leaf_accounts();
+                    set_picked.update(|map| {
+                        map.insert(key, acc.code);
+                    });
+                    set_adding_key.set(None);
+                    set_new_code.set(String::new());
+                    set_new_name.set(String::new());
+                }
+                Err(e) => set_error.set(Some(e)),
+            }
+            set_creating.set(false);
         });
     };
 
@@ -385,36 +436,178 @@ pub fn SummaryVoucherModal(
                                             u.count
                                         );
                                         let key_for_change = key.clone();
+                                        let key_for_value = key.clone();
+                                        let key_for_button = key.clone();
+                                        let key_for_show = key.clone();
+                                        let type_for_button = "profit_loss".to_string();
+                                        let dir_for_button = if u.direction == "income" {
+                                            "credit".to_string()
+                                        } else {
+                                            "debit".to_string()
+                                        };
                                         view! {
-                                            <div
-                                                class="flex items-center gap-2"
-                                                style="margin-top:6px"
-                                            >
-                                                <span class="text-12" style="min-width:180px">
-                                                    {label}
-                                                </span>
-                                                <select
-                                                    class="form-select"
-                                                    style="max-width:260px"
-                                                    on:change=move |ev| {
-                                                        let value = event_target_value(&ev);
-                                                        set_picked.update(|map| {
-                                                            map.insert(key_for_change.clone(), value);
-                                                        });
-                                                    }
-                                                >
-                                                    <option value="">"选择科目…"</option>
-                                                    {move || {
-                                                        leaf_accounts
-                                                            .get()
-                                                            .into_iter()
-                                                            .map(|a| {
-                                                                let text = format!("{} {}", a.code, a.name);
-                                                                view! { <option value=a.code.clone()>{text}</option> }
-                                                            })
-                                                            .collect_view()
-                                                    }}
-                                                </select>
+                                            <div style="margin-top:6px">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-12" style="min-width:180px">
+                                                        {label}
+                                                    </span>
+                                                    <select
+                                                        class="form-select"
+                                                        style="max-width:260px"
+                                                        prop:value=move || {
+                                                            picked
+                                                                .get()
+                                                                .get(&key_for_value)
+                                                                .cloned()
+                                                                .unwrap_or_default()
+                                                        }
+                                                        on:change=move |ev| {
+                                                            let value = event_target_value(&ev);
+                                                            set_picked.update(|map| {
+                                                                map.insert(key_for_change.clone(), value);
+                                                            });
+                                                        }
+                                                    >
+                                                        <option value="">"选择科目…"</option>
+                                                        {move || {
+                                                            leaf_accounts
+                                                                .get()
+                                                                .into_iter()
+                                                                .map(|a| {
+                                                                    let text = format!("{} {}", a.code, a.name);
+                                                                    view! { <option value=a.code.clone()>{text}</option> }
+                                                                })
+                                                                .collect_view()
+                                                        }}
+                                                    </select>
+                                                    <button
+                                                        class="btn btn-outline"
+                                                        type="button"
+                                                        disabled=creating
+                                                        on:click=move |_| {
+                                                            if adding_key.get().as_deref() == Some(key_for_button.as_str()) {
+                                                                set_adding_key.set(None);
+                                                            } else {
+                                                                set_new_type.set(type_for_button.clone());
+                                                                set_new_dir.set(dir_for_button.clone());
+                                                                set_adding_key.set(Some(key_for_button.clone()));
+                                                            }
+                                                        }
+                                                    >
+                                                        "新增科目"
+                                                    </button>
+                                                </div>
+                                                <Show when=move || {
+                                                    adding_key.get().as_deref() == Some(key_for_show.as_str())
+                                                }>
+                                                    <div class="card p-3" style="margin-top:6px">
+                                                        <div
+                                                            class="text-12 text-secondary"
+                                                            style="margin-bottom:6px"
+                                                        >
+                                                            "新建末级科目：保存后自动选中，映射仍需点「保存映射并重新预览」写入"
+                                                        </div>
+                                                        <div class="modal-form-row">
+                                                            <div class="form-field">
+                                                                <label class="form-label">"科目编码"</label>
+                                                                <input
+                                                                    class="form-input"
+                                                                    type="text"
+                                                                    placeholder="如 560203"
+                                                                    prop:value=new_code
+                                                                    on:input=move |ev| {
+                                                                        set_new_code.set(event_target_value(&ev))
+                                                                    }
+                                                                />
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label class="form-label">"科目名称"</label>
+                                                                <input
+                                                                    class="form-input"
+                                                                    type="text"
+                                                                    placeholder="如 管理费用-水电费"
+                                                                    prop:value=new_name
+                                                                    on:input=move |ev| {
+                                                                        set_new_name.set(event_target_value(&ev))
+                                                                    }
+                                                                />
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label class="form-label">"科目类别"</label>
+                                                                <select
+                                                                    class="form-select"
+                                                                    on:change=move |ev| {
+                                                                        set_new_type.set(event_target_value(&ev))
+                                                                    }
+                                                                >
+                                                                    <option
+                                                                        value="asset"
+                                                                        selected=move || new_type.get() == "asset"
+                                                                    >"资产"</option>
+                                                                    <option
+                                                                        value="liability"
+                                                                        selected=move || new_type.get() == "liability"
+                                                                    >"负债"</option>
+                                                                    <option
+                                                                        value="equity"
+                                                                        selected=move || new_type.get() == "equity"
+                                                                    >"权益"</option>
+                                                                    <option
+                                                                        value="cost"
+                                                                        selected=move || new_type.get() == "cost"
+                                                                    >"成本"</option>
+                                                                    <option
+                                                                        value="profit_loss"
+                                                                        selected=move || new_type.get() == "profit_loss"
+                                                                    >"损益"</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="form-field">
+                                                                <label class="form-label">"余额方向"</label>
+                                                                <select
+                                                                    class="form-select"
+                                                                    on:change=move |ev| {
+                                                                        set_new_dir.set(event_target_value(&ev))
+                                                                    }
+                                                                >
+                                                                    <option
+                                                                        value="auto"
+                                                                        selected=move || new_dir.get() == "auto"
+                                                                    >"自动"</option>
+                                                                    <option
+                                                                        value="debit"
+                                                                        selected=move || new_dir.get() == "debit"
+                                                                    >"借"</option>
+                                                                    <option
+                                                                        value="credit"
+                                                                        selected=move || new_dir.get() == "credit"
+                                                                    >"贷"</option>
+                                                                </select>
+                                                            </div>
+                                                        </div>
+                                                        <div class="flex items-center gap-2">
+                                                            <button
+                                                                class="btn btn-primary"
+                                                                type="button"
+                                                                disabled=creating
+                                                                on:click=on_create_account
+                                                            >
+                                                                {move || {
+                                                                    if creating.get() { "创建中…" } else { "创建并选用" }
+                                                                }}
+                                                            </button>
+                                                            <button
+                                                                class="btn btn-outline"
+                                                                type="button"
+                                                                on:click=move |_| {
+                                                                    set_adding_key.set(None)
+                                                                }
+                                                            >
+                                                                "取消"
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </Show>
                                             </div>
                                         }
                                     })

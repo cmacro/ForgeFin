@@ -1330,3 +1330,119 @@ pub fn set_stored_import_dir(path: &str) {
         let _ = storage.set(IMPORT_DIR_KEY, path);
     }
 }
+
+// =====================================================================
+// 凭证打印（MVP-3）
+// 规格：docs/spec/voucher/voucher_printing.md
+// =====================================================================
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PrintSelection {
+    pub date_from: String,
+    pub date_to: String,
+    pub status: Option<String>,
+    pub batch_index: usize,
+    pub batch_size: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PrintSettings {
+    /// plain | uppercase | both
+    pub amount_mode: String,
+    pub show_creator: bool,
+    pub show_auditor: bool,
+    pub show_bookkeeper: bool,
+    pub show_cashier: bool,
+    pub show_manager: bool,
+    pub batch_size: usize,
+}
+
+impl Default for PrintSettings {
+    fn default() -> Self {
+        Self {
+            amount_mode: "plain".to_string(),
+            show_creator: true,
+            show_auditor: true,
+            show_bookkeeper: true,
+            show_cashier: false,
+            show_manager: false,
+            batch_size: 40,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ReprintedVoucher {
+    pub voucher_no: String,
+    pub times: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PrintErrorItem {
+    pub voucher_no: String,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PrintPreview {
+    pub batch_index: usize,
+    pub batch_total: usize,
+    pub total_vouchers: usize,
+    pub voucher_count: usize,
+    pub sheet_count: usize,
+    pub reprinted: Vec<ReprintedVoucher>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PrintOutcome {
+    pub file_path: String,
+    pub batch_index: usize,
+    pub batch_total: usize,
+    pub voucher_count: usize,
+    pub sheet_count: usize,
+    pub reprinted: Vec<ReprintedVoucher>,
+    pub errors: Vec<PrintErrorItem>,
+}
+
+pub async fn preview_print_batch(selection: &PrintSelection) -> Result<PrintPreview, String> {
+    invoke(
+        "preview_print_batch_cmd",
+        &serde_json::json!({ "selection": selection }),
+    )
+    .await
+}
+
+pub async fn print_vouchers_pdf(
+    selection: &PrintSelection,
+    save_path: String,
+) -> Result<PrintOutcome, String> {
+    invoke(
+        "print_vouchers_pdf_cmd",
+        &serde_json::json!({ "selection": selection, "savePath": save_path }),
+    )
+    .await
+}
+
+pub async fn load_print_settings() -> Result<PrintSettings, String> {
+    invoke("load_print_settings_cmd", &()).await
+}
+
+pub async fn save_print_settings(settings: &PrintSettings) -> Result<PrintSettings, String> {
+    invoke(
+        "save_print_settings_cmd",
+        &serde_json::json!({ "settings": settings }),
+    )
+    .await
+}
+
+pub async fn pick_print_pdf_path(default_name: String) -> Result<Option<String>, String> {
+    invoke(
+        "pick_print_pdf_path_cmd",
+        &serde_json::json!({ "defaultName": default_name }),
+    )
+    .await
+}
+
+pub async fn open_pdf(path: String) -> Result<(), String> {
+    invoke("open_pdf_cmd", &serde_json::json!({ "path": path })).await
+}

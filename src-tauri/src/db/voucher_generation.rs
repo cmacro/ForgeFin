@@ -1100,6 +1100,68 @@ mod tests {
         assert!(err.contains("末级"), "错误应说明末级要求: {err}");
     }
 
+    /// 界面里「新增科目」走的就是 `company::create_account`：新建的科目必须立刻可映射、可生成，
+    /// 不需要刷新页面或重启（票 MVP-2.5）。
+    #[test]
+    fn newly_created_account_is_usable_as_mapping_immediately() {
+        let conn = test_db();
+        add_account(&conn, "1002", "银行存款", "asset", 1);
+        add_account(&conn, "6602.03", "财务费用-手续费", "profit_loss", 1);
+        save_generation_settings(&conn, "1002", "6602.03").expect("保存设置失败");
+        add_summary(
+            &conn,
+            "2026-05-20",
+            "支出",
+            "水电费",
+            "办公室水电",
+            "0",
+            "0",
+            "0",
+            "380.50",
+        );
+
+        let before = preview_summary_vouchers(&conn, &request("2026-05-01", "2026-05-31"))
+            .expect("预览失败");
+        assert_eq!(before.unmapped.len(), 1, "先应该有未映射项目: {before:?}");
+        assert!(before.vouchers[0].unmapped);
+
+        let created = company::create_account(
+            &conn,
+            &company::AccountInput {
+                code: "560203".to_string(),
+                name: "管理费用-水电费".to_string(),
+                parent_id: None,
+                account_type: "profit_loss".to_string(),
+                balance_direction: Some("debit".to_string()),
+                is_active: None,
+                description: None,
+            },
+        )
+        .expect("就地新增科目失败");
+        assert!(
+            created.is_leaf && created.is_active,
+            "新增科目必须可直接记账"
+        );
+
+        upsert_project_account_map(&conn, "expense", "水电费", &created.code)
+            .expect("新增后映射应立即可用");
+
+        let after = preview_summary_vouchers(&conn, &request("2026-05-01", "2026-05-31"))
+            .expect("重新预览失败");
+        assert!(after.unmapped.is_empty(), "映射后不应再报未映射: {after:?}");
+        let v = &after.vouchers[0];
+        assert_eq!(v.lines.len(), 2, "支出应有 2 条分录: {:?}", v.lines);
+        assert!(v.balanced);
+        assert_eq!(
+            v.lines[0],
+            VoucherLine::debit("560203", "管理费用-水电费", "38050", "办公室水电")
+        );
+        assert_eq!(
+            v.lines[1],
+            VoucherLine::credit("1002", "银行存款", "38050", "办公室水电")
+        );
+    }
+
     #[test]
     fn missing_settings_returns_actionable_error() {
         let conn = test_db();

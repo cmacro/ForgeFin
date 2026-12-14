@@ -37,6 +37,25 @@ pub struct AccountInput {
 }
 
 pub fn create_account(conn: &Connection, input: &AccountInput) -> Result<Account, String> {
+    let code = input.code.trim();
+    let name = input.name.trim();
+    if code.is_empty() {
+        return Err("科目编码不能为空".to_string());
+    }
+    if name.is_empty() {
+        return Err("科目名称不能为空".to_string());
+    }
+    let duplicated: Option<String> = conn
+        .query_row(
+            "SELECT code FROM accounts WHERE code = ?1",
+            params![code],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("查询科目失败: {e}"))?;
+    if duplicated.is_some() {
+        return Err(format!("科目编码 {code} 已存在，请换一个编码"));
+    }
     let id = uuid::Uuid::new_v4().to_string();
     let now = now_iso();
     let direction = input
@@ -50,8 +69,8 @@ pub fn create_account(conn: &Connection, input: &AccountInput) -> Result<Account
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
         params![
             id,
-            input.code,
-            input.name,
+            code,
+            name,
             input.parent_id,
             input.account_type,
             direction,
@@ -766,4 +785,61 @@ fn parse_year_month(date: &str) -> (i32, u32) {
         .and_then(|p| p.parse().ok())
         .unwrap_or_else(|| Utc::now().format("%m").to_string().parse().unwrap_or(1));
     (y, m)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::test_db;
+
+    fn input(code: &str, name: &str) -> AccountInput {
+        AccountInput {
+            code: code.to_string(),
+            name: name.to_string(),
+            parent_id: None,
+            account_type: "profit_loss".to_string(),
+            balance_direction: None,
+            is_active: None,
+            description: None,
+        }
+    }
+
+    #[test]
+    fn create_account_rejects_blank_code_or_name() {
+        let conn = test_db();
+        let blank_code = input("  ", "水电费");
+        let err = create_account(&conn, &blank_code).expect_err("空编码应被拒绝");
+        assert!(err.contains("编码"), "错误应指明编码: {err}");
+
+        let blank_name = input("560203", "   ");
+        let err = create_account(&conn, &blank_name).expect_err("空名称应被拒绝");
+        assert!(err.contains("名称"), "错误应指明名称: {err}");
+
+        let all = list_accounts(&conn).expect("查询失败");
+        assert!(all.is_empty(), "拒绝后不得写入任何科目: {all:?}");
+    }
+
+    #[test]
+    fn create_account_reports_duplicate_code_instead_of_raw_sql_error() {
+        let conn = test_db();
+        create_account(&conn, &input("560203", "管理费用-水电费")).expect("首次创建应成功");
+
+        let err = create_account(&conn, &input("560203", "管理费用-水电费（重复）"))
+            .expect_err("重复编码应被拒绝");
+        assert!(
+            err.contains("560203") && err.contains("已存在"),
+            "错误应指出重复的编码: {err}"
+        );
+        let all = list_accounts(&conn).expect("查询失败");
+        assert_eq!(all.len(), 1, "重复编码不得覆盖已有科目: {all:?}");
+    }
+
+    #[test]
+    fn created_account_without_parent_is_leaf_and_active() {
+        let conn = test_db();
+        let acc = create_account(&conn, &input("560203", "管理费用-水电费")).expect("创建失败");
+        assert!(acc.is_leaf, "就地新增的科目必须可直接记账（末级）");
+        assert!(acc.is_active, "就地新增的科目必须启用");
+        assert_eq!(acc.code, "560203");
+    }
 }

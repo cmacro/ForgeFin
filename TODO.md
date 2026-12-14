@@ -20,10 +20,10 @@
 | 数据层 (SQLite / rusqlite / Server Functions) | ✅ 完成 (`src-tauri/src/db/`) |
 | 认证系统 | 🔶 登录/会话/权限表已就绪；用户管理 UI 未完成 |
 | 其余业务页面 | ✅ 9 个页面，仅 `financial/general_ledger.rs` 仍为 Placeholder |
-| 自动化测试 | ✅ `make test` 可跑（`cargo test -p forgefin`）：35 passed / 2 ignored；`tdd` 已可用 |
-| MVP 闭环 | 🔶 ①收料 ✅ ②入库 ✅ ③核对 半 ④出凭证 ❌ ⑤查验 半（见 `docs/plan/mvp_plan.md`） |
+| 自动化测试 | ✅ `make test` 可跑（`cargo test -p forgefin`）：130 passed / 3 ignored；`tdd` 已可用 |
+| MVP 闭环 | 🔶 ①收料 ✅ ②入库 ✅ ③核对 半 ④出凭证 ✅ ⑤查验 半 ⑥归档 ✅（见 `docs/plan/mvp_plan.md`） |
 | 聊天采集（独立采集器 + 主程序入库） | 📄 规格已定，未开工：`docs/spec/raw-data/chat_collector.md`、`chat_ingest.md`；见 Phase 6 |
-| 最近对账 | 2026-12-08（`Phase 0.0` 完成；未完成项：`1.6` 反审核后端命令、`1.7` 打印模板、`0.4` 用户管理 UI） |
+| 最近对账 | 2026-12-14（未完成项：`0.4` 用户管理 UI、`0.0.6` / `0.0.7`、MVP-5 三源对齐、MVP-6 发票登记） |
 
 ---
 
@@ -43,8 +43,13 @@
 - [x] **MVP-2.2** 幂等与重生成 — 已生成行默认跳过；`force_regenerate` 只删 `draft`，已审核/已记账凭证拒绝并报错；单行事务（删旧 + 建新 + 回填）（阻塞于 MVP-2.1）
 - [x] **MVP-2.3** 命令层与结构化结果 — 4 条命令（preview / generate / settings / map）+ `GenerateReport` 五段；100 行批量「编号连续 0001–0100 + 1 秒内」有测试；凭证取号改为「最大序号 + 1」，删除草稿不再撞号（阻塞于 MVP-2.2）
 - [x] **MVP-2.4** 生成界面 — 数据汇总页「按期间出凭证」：期间 + 重生成开关 + 出凭证设置（收付款/手续费科目）→ 预览（逐行分录、未映射标红）→ 生成 → 结构化报告 → 「去凭证管理」（阻塞于 MVP-2.3）
-- [~] **MVP-2.5** 映射维护与就地新增科目 — ✅ 未映射项目在预览里当场选科目 →「保存映射并重新预览」；余：科目不存在时就地新增（当前需去科目页新建）（阻塞于 MVP-2.4）
-- [ ] **MVP-3** 凭证打印 + 批量打印 — 月头月尾装订用，须含封面/分录行/借贷合计/制单审核签名位；**法定要求，不可冻结**（阻塞于 MVP-2.5）
+- [x] **MVP-2.5** 映射维护与就地新增科目 — 未映射项目在预览里当场选科目 →「保存映射并重新预览」；每个未映射项目旁「新增科目」（编码/名称/类别/方向），建完刷新选择器并自动选中；`create_account` 拒空编码/名称与重复编码，新建科目必为末级启用（2026-12-14 完成，阻塞于 MVP-2.4）
+- [x] **MVP-3.1** 分叠与批次纯逻辑 — `voucher_print::imposition`（第 k 张 A4 上半 = 第 k 张、下半 = 第 k + ceil(N/2) 张）与 `batch_ranges`（默认 40 张/批），N = 1/2/3/4/5/40/41 与「两叠各自连续」不变量都有测试（spec：`docs/spec/voucher/voucher_printing.md`，阻塞于 MVP-2.5）
+- [x] **MVP-3.2** 打印设置与打印记录（数据层）— `voucher_print_settings` / `voucher_print_batches` / `voucher_print_logs` 三表 + 设置读写、`record_print_batch`、`print_counts`（阻塞于 MVP-3.1）
+- [x] **MVP-3.3** 金额大写 — `money::yuan_to_uppercase`（零元整 / 角整 / 分 / 元位为零 / 负数），17 个边界值参数化测试（无阻塞）
+- [x] **MVP-3.4** PDF 生成 — `printpdf` + 中文字体探测链 + A4 两张一页版式 + 中线裁切标记；分录 > 8 行或借贷不平的凭证进 `errors` 不打印；`extract_text` 断言每页凭证号顺序（落盘字节另断言可被解析且页数一致）；缺 ASCII 字形时回退内置 Helvetica（阻塞于 MVP-3.1、MVP-3.3）
+- [x] **MVP-3.5** 命令层与落盘 — `preview_print_batch_cmd` / `print_vouchers_pdf_cmd` / `load_print_settings_cmd` / `save_print_settings_cmd` / `pick_print_pdf_path_cmd` / `open_pdf_cmd`，写 PDF + 记打印记录 + 返回结构化报告（阻塞于 MVP-3.2、MVP-3.4）
+- [x] **MVP-3.6** 批量打印弹窗 — 凭证页「批量打印」：期间/状态/设置/「本批 N 张 = M 张 A4」/重打提示/生成后报告与「打开 PDF」（阻塞于 MVP-3.5）
 - [ ] **MVP-4** 明细账 / 总账最小可读版 — 只读，用于验算 MVP-2 生成的凭证（阻塞于 MVP-2.5）
 - [ ] **MVP-5** 三源同日对齐视图 — 银行 / 订单 / 汇总 同一天金额与笔数自洽性检查，只读（阻塞于 MVP-1）
 - [ ] **MVP-6** 发票手工登记并挂到凭证 — 发票先手工录入（OCR 冻结），字段最小化（阻塞于 MVP-2.5）
@@ -91,8 +96,8 @@
 - [x] **1.3** 凭证录入页 — 新增凭证表单（日期、摘要、科目选择、借贷金额、自动平衡）
 - [x] **1.4** 凭证保存 — Tauri 命令写入当前公司 SQLite
 - [x] **1.5** 凭证查询 — 按期间/字号/类型/状态过滤 + 分页，限定当前公司
-- [~] **1.6** 凭证审核/反审核 — 状态流转 + 审核日志
-- [~] **1.7** 凭证打印 — 打印模板
+- [x] **1.6** 凭证审核/反审核 — 状态流转 + 审核日志（2026-12-14 复核：`audit_voucher` 按当前状态在 `audited` / `unaudited` 间切换，`audit_logs` 记 `audit` / `unaudit`，详情面板按钮文案随状态切换）
+- [x] **1.7** 凭证打印 — A4 两张一页 + 半区分叠 + 打印记录（MVP-3.1–3.6，2026-12-14 完成）
 
 ---
 

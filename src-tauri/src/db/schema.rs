@@ -185,6 +185,42 @@ pub fn init_company(conn: &Connection) -> Result<(), String> {
         CREATE INDEX IF NOT EXISTS idx_audit_voucher
             ON voucher_audit_logs(voucher_id);
 
+        -- 凭证打印（MVP-3）：设置 + 打印记录
+        CREATE TABLE IF NOT EXISTS voucher_print_settings (
+            id               INTEGER PRIMARY KEY CHECK (id = 1),
+            amount_mode      TEXT NOT NULL DEFAULT 'plain',
+            show_creator     INTEGER NOT NULL DEFAULT 1,
+            show_auditor     INTEGER NOT NULL DEFAULT 1,
+            show_bookkeeper  INTEGER NOT NULL DEFAULT 1,
+            show_cashier     INTEGER NOT NULL DEFAULT 0,
+            show_manager     INTEGER NOT NULL DEFAULT 0,
+            batch_size       INTEGER NOT NULL DEFAULT 40,
+            updated_at       TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS voucher_print_batches (
+            id             TEXT PRIMARY KEY,
+            batch_no       INTEGER NOT NULL,
+            voucher_count  INTEGER NOT NULL,
+            sheet_count    INTEGER NOT NULL,
+            file_path      TEXT NOT NULL,
+            operator_id    TEXT,
+            operator_name  TEXT,
+            printed_at     TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS voucher_print_logs (
+            id          TEXT PRIMARY KEY,
+            batch_id    TEXT NOT NULL,
+            voucher_id  TEXT NOT NULL,
+            voucher_no  TEXT NOT NULL,
+            printed_at  TEXT NOT NULL,
+            FOREIGN KEY (batch_id) REFERENCES voucher_print_batches(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_voucher_print_logs_voucher
+            ON voucher_print_logs(voucher_id);
+
         -- 原始凭证相关表
         CREATE TABLE IF NOT EXISTS source_types (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,

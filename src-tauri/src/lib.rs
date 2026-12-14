@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod money;
+mod voucher_print;
 
 use commands::*;
 use db::DbState;
@@ -85,6 +86,13 @@ pub fn run() {
             voucher_generation::generate_summary_vouchers_cmd,
             voucher_generation::save_voucher_generation_settings_cmd,
             voucher_generation::upsert_project_account_map_cmd,
+            // voucher printing (MVP-3)
+            commands::voucher_print::preview_print_batch_cmd,
+            commands::voucher_print::print_vouchers_pdf_cmd,
+            commands::voucher_print::load_print_settings_cmd,
+            commands::voucher_print::save_print_settings_cmd,
+            commands::voucher_print::pick_print_pdf_path_cmd,
+            commands::voucher_print::open_pdf_cmd,
             data_summary::list_data_summaries_cmd,
             data_summary::get_data_summary_cmd,
             data_summary::create_data_summary_cmd,

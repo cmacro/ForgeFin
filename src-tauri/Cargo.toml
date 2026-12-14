@@ -37,6 +37,7 @@ uuid = { version = "1.23.4", features = ["v4", "serde"] }
 rust_decimal = { version = "1.42.1", features = ["serde"] }
 sha2 = "0.10"
 tokio = { version = "1", features = ["fs"] }
+printpdf = { version = "0.13", default-features = false }
 
 # NOTE: cargo profiles must be declared in the workspace root manifest
 # (Cargo.toml at the repository root), see the warning
