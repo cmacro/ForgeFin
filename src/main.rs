@@ -3,6 +3,7 @@
 mod app;
 mod auth;
 mod components;
+mod format;
 mod ipc;
 mod nav;
 mod pages;

@@ -19,11 +19,11 @@
 | 仪表盘 (KPI+图表+待办) | ✅ 完成 |
 | 数据层 (SQLite / rusqlite / Server Functions) | ✅ 完成 (`src-tauri/src/db/`) |
 | 认证系统 | 🔶 登录/会话/权限表已就绪；用户管理 UI 未完成 |
-| 其余业务页面 | ✅ 9 个页面，仅 `financial/general_ledger.rs` 仍为 Placeholder |
-| 自动化测试 | ✅ `make test` 可跑（`cargo test -p forgefin`）：130 passed / 3 ignored；`tdd` 已可用 |
-| MVP 闭环 | 🔶 ①收料 ✅ ②入库 ✅ ③核对 半 ④出凭证 ✅ ⑤查验 半 ⑥归档 ✅（见 `docs/plan/mvp_plan.md`） |
+| 其余业务页面 | ✅ 总账 / 明细账 已交付；仍为 Placeholder 的 7 个路由：科目余额、试算平衡表、报表中心、固定资产、出纳、预算、税务 |
+| 自动化测试 | ✅ `make test` 可跑（`cargo test -p forgefin`）：145 passed / 3 ignored；`tdd` 已可用 |
+| MVP 闭环 | 🔶 ①收料 ✅ ②入库 ✅ ③核对 半 ④出凭证 ✅ ⑤查验 ✅ ⑥归档 ✅（见 `docs/plan/mvp_plan.md`） |
 | 聊天采集（独立采集器 + 主程序入库） | 📄 规格已定，未开工：`docs/spec/raw-data/chat_collector.md`、`chat_ingest.md`；见 Phase 6 |
-| 最近对账 | 2026-12-14（未完成项：`0.4` 用户管理 UI、`0.0.6` / `0.0.7`、MVP-5 三源对齐、MVP-6 发票登记） |
+| 最近对账 | 2026-12-14（未完成项：`0.4` 用户管理 UI、`0.0.6` / `0.0.7`、MVP-5 三源对齐、MVP-6 发票登记、MVP-1 基线） |
 
 ---
 
@@ -50,7 +50,8 @@
 - [x] **MVP-3.4** PDF 生成 — `printpdf` + 中文字体探测链 + A4 两张一页版式 + 中线裁切标记；分录 > 8 行或借贷不平的凭证进 `errors` 不打印；`extract_text` 断言每页凭证号顺序（落盘字节另断言可被解析且页数一致）；缺 ASCII 字形时回退内置 Helvetica（阻塞于 MVP-3.1、MVP-3.3）
 - [x] **MVP-3.5** 命令层与落盘 — `preview_print_batch_cmd` / `print_vouchers_pdf_cmd` / `load_print_settings_cmd` / `save_print_settings_cmd` / `pick_print_pdf_path_cmd` / `open_pdf_cmd`，写 PDF + 记打印记录 + 返回结构化报告（阻塞于 MVP-3.2、MVP-3.4）
 - [x] **MVP-3.6** 批量打印弹窗 — 凭证页「批量打印」：期间/状态/设置/「本批 N 张 = M 张 A4」/重打提示/生成后报告与「打开 PDF」（阻塞于 MVP-3.5）
-- [ ] **MVP-4** 明细账 / 总账最小可读版 — 只读，用于验算 MVP-2 生成的凭证（阻塞于 MVP-2.5）
+- [x] **MVP-4.1** 总账最小可读版 — `db::reports::general_ledger`：期初（期间前净发生）/ 本期借 / 本期贷 / 期末 / 方向，末级启用科目按编码升序，默认只算已审核，合计与不平衡提示（spec：`docs/spec/reporting/general_ledger.md`，阻塞于 MVP-2.5，2026-12-14 完成）
+- [x] **MVP-4.2** 明细账最小可读版 — `db::reports::detail_ledger`：单科目期初 + 逐笔（日期/凭证号/摘要/借/贷/逐笔余额）+ 本期合计 + 期末，日期→凭证号→行号排序（spec：`docs/spec/reporting/detail_ledger.md`，阻塞于 MVP-4.1，2026-12-14 完成）
 - [ ] **MVP-5** 三源同日对齐视图 — 银行 / 订单 / 汇总 同一天金额与笔数自洽性检查，只读（阻塞于 MVP-1）
 - [ ] **MVP-6** 发票手工登记并挂到凭证 — 发票先手工录入（OCR 冻结），字段最小化（阻塞于 MVP-2.5）
 - [ ] **不做**：导出 / 税务申报对接 — 申报在税务网页完成，见 `docs/plan/mvp_plan.md` §4
@@ -117,8 +118,8 @@
 > 目标：财务分析与报表输出。依赖 Phase 1。
 
 - [ ] **3.1** 科目余额表 — 期初 + 本期发生 + 期末，支持筛选期间
-- [ ] **3.2** 总账 — 按科目汇总（替换 Placeholder）
-- [ ] **3.3** 明细账 — 按科目逐笔展示
+- [x] **3.2** 总账 — 按科目汇总（由 MVP-4.1 交付，2026-12-14）
+- [x] **3.3** 明细账 — 按科目逐笔展示（由 MVP-4.2 交付，2026-12-14）
 - [ ] **3.4** 试算平衡表 — 借贷平衡检查
 - [ ] **3.5** 利润表 — 多期间收入/成本/费用分析
 - [ ] **3.6** 资产负债表 — 资产/负债/权益

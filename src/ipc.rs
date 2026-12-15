@@ -1446,3 +1446,100 @@ pub async fn pick_print_pdf_path(default_name: String) -> Result<Option<String>,
 pub async fn open_pdf(path: String) -> Result<(), String> {
     invoke("open_pdf_cmd", &serde_json::json!({ "path": path })).await
 }
+
+// =====================================================================
+// 报表（MVP-4）：总账 / 明细账
+// 规格：docs/spec/reporting/general_ledger.md、docs/spec/reporting/detail_ledger.md
+// =====================================================================
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LedgerQuery {
+    pub date_from: String,
+    pub date_to: String,
+    pub include_unaudited: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LedgerRow {
+    pub account_code: String,
+    pub account_name: String,
+    pub account_type: String,
+    pub opening_net_cents: i64,
+    pub debit_cents: i64,
+    pub credit_cents: i64,
+    pub closing_net_cents: i64,
+    pub closing_side: String,
+    pub closing_amount_cents: i64,
+    pub has_movement: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LedgerTotals {
+    pub debit_cents: i64,
+    pub credit_cents: i64,
+    pub balanced: bool,
+    pub accounts_with_movement: usize,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct LedgerReport {
+    pub date_from: String,
+    pub date_to: String,
+    pub rows: Vec<LedgerRow>,
+    pub totals: LedgerTotals,
+}
+
+impl Default for LedgerTotals {
+    fn default() -> Self {
+        Self {
+            debit_cents: 0,
+            credit_cents: 0,
+            balanced: true,
+            accounts_with_movement: 0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DetailLedgerRow {
+    pub voucher_no: String,
+    pub voucher_date: String,
+    pub summary: String,
+    pub debit_cents: i64,
+    pub credit_cents: i64,
+    pub balance_net_cents: i64,
+    pub balance_side: String,
+    pub balance_amount_cents: i64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct DetailLedgerReport {
+    pub account_code: String,
+    pub account_name: String,
+    pub date_from: String,
+    pub date_to: String,
+    pub opening_net_cents: i64,
+    pub opening_side: String,
+    pub opening_amount_cents: i64,
+    pub rows: Vec<DetailLedgerRow>,
+    pub debit_cents: i64,
+    pub credit_cents: i64,
+    pub closing_net_cents: i64,
+    pub closing_side: String,
+    pub closing_amount_cents: i64,
+}
+
+pub async fn general_ledger(query: &LedgerQuery) -> Result<LedgerReport, String> {
+    invoke("general_ledger_cmd", &serde_json::json!({ "query": query })).await
+}
+
+pub async fn detail_ledger(
+    query: &LedgerQuery,
+    account_code: String,
+) -> Result<DetailLedgerReport, String> {
+    invoke(
+        "detail_ledger_cmd",
+        &serde_json::json!({ "query": query, "accountCode": account_code }),
+    )
+    .await
+}

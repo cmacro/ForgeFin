@@ -93,6 +93,9 @@ pub fn run() {
             commands::voucher_print::save_print_settings_cmd,
             commands::voucher_print::pick_print_pdf_path_cmd,
             commands::voucher_print::open_pdf_cmd,
+            // reports (MVP-4)
+            commands::report::general_ledger_cmd,
+            commands::report::detail_ledger_cmd,
             data_summary::list_data_summaries_cmd,
             data_summary::get_data_summary_cmd,
             data_summary::create_data_summary_cmd,

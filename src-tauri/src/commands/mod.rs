@@ -7,6 +7,7 @@ pub mod data_summary;
 pub mod fee_rate;
 pub mod order_flow;
 pub mod raw;
+pub mod report;
 pub mod session;
 pub mod ui_prefs;
 pub mod user;

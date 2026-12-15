@@ -2,6 +2,7 @@ pub mod account_import;
 pub mod backup;
 pub mod company;
 pub mod company_reg;
+pub mod reports;
 pub mod schema;
 pub mod system;
 pub mod voucher_generation;

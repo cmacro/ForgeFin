@@ -12,6 +12,7 @@ use crate::pages::dashboard::Dashboard;
 use crate::pages::data::data_summary::DataSummary;
 use crate::pages::data::raw_data::RawData;
 use crate::pages::financial::accounts::Accounts;
+use crate::pages::financial::detail_ledger::DetailLedger;
 use crate::pages::financial::general_ledger::GeneralLedger;
 use crate::pages::financial::voucher::VoucherManagement;
 use crate::pages::financial::voucher_entry::VoucherEntry;
@@ -82,7 +83,7 @@ fn MainShell() -> impl IntoView {
                 NavKey::ChartOfAccounts => view! { <Accounts /> }.into_any(),
                 NavKey::Contacts => view! { <Contacts /> }.into_any(),
                 NavKey::AccountBalance => view! { <Placeholder title="科目余额" /> }.into_any(),
-                NavKey::DetailedLedger => view! { <Placeholder title="明细账" /> }.into_any(),
+                NavKey::DetailedLedger => view! { <DetailLedger /> }.into_any(),
                 NavKey::GeneralLedger => view! { <GeneralLedger /> }.into_any(),
                 NavKey::TrialBalance => view! { <Placeholder title="试算平衡表" /> }.into_any(),
                 NavKey::ReportCenter => view! { <Placeholder title="报表中心" /> }.into_any(),
