@@ -12,6 +12,8 @@ pub fn source_type_label(source_type: &str) -> &'static str {
         "order_flow" => "订单流水",
         "pos_flow" => "POS流水",
         "summary_flow" => "数据汇总",
+        "chat_record" => "聊天记录",
+        "store_collection" => "店面收款",
         _ => "未识别",
     }
 }

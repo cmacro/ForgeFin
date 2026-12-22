@@ -18,6 +18,38 @@ pub fn format_cents(cents: i64) -> String {
     format!("{sign}{grouped}.{frac:02}")
 }
 
+/// 字符串金额 → 千分位 + 两位小数（用于后端已按元返回的字符串；非法文本原样返回）。
+pub fn format_amount_str(text: &str) -> String {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || trimmed == "—" {
+        return trimmed.to_string();
+    }
+    let (sign, body) = match trimmed.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", trimmed.strip_prefix('+').unwrap_or(trimmed)),
+    };
+    let mut parts = body.split('.');
+    let int_raw = parts.next().unwrap_or("");
+    let frac_raw = parts.next().unwrap_or("");
+    if int_raw.is_empty()
+        || !int_raw.chars().all(|c| c.is_ascii_digit())
+        || !frac_raw.chars().all(|c| c.is_ascii_digit())
+        || parts.next().is_some()
+    {
+        return trimmed.to_string();
+    }
+    let mut grouped = String::new();
+    for (idx, ch) in int_raw.chars().rev().enumerate() {
+        if idx > 0 && idx % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(ch);
+    }
+    let grouped: String = grouped.chars().rev().collect();
+    let frac: String = format!("{frac_raw:0<2}").chars().take(2).collect();
+    format!("{sign}{grouped}.{frac}")
+}
+
 /// 方向标签：debit/credit → 借/贷。
 pub fn side_label(side: &str) -> &'static str {
     match side {

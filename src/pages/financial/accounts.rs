@@ -1,6 +1,7 @@
 use leptos::prelude::*;
 use lucide_leptos::{ChevronRight, Trash, Upload};
 
+use crate::components::layout::confirm_modal::ConfirmModal;
 use crate::components::layout::modal::Modal;
 use crate::ipc::{self, Account, AccountInput};
 
@@ -13,6 +14,8 @@ pub fn Accounts() -> impl IntoView {
     let (import_open, set_import_open) = signal(false);
     let (editing, set_editing) = signal(Option::<Account>::None);
     let (error, set_error) = signal(Option::<String>::None);
+    let (confirm_open, set_confirm_open) = signal(false);
+    let (confirm_id, set_confirm_id) = signal(Option::<String>::None);
 
     let refresh = move || accounts.refetch();
 
@@ -29,10 +32,25 @@ pub fn Accounts() -> impl IntoView {
     };
 
     let on_delete = move |id: String| {
+        set_confirm_id.set(Some(id));
+        set_confirm_open.set(true);
+    };
+
+    let do_delete = move |_reason: Option<String>| {
+        let Some(id) = confirm_id.get() else {
+            set_confirm_open.set(false);
+            return;
+        };
         leptos::task::spawn_local(async move {
             match ipc::delete_account(id).await {
-                Ok(_) => refresh(),
-                Err(e) => set_error.set(Some(e)),
+                Ok(_) => {
+                    set_confirm_open.set(false);
+                    refresh();
+                }
+                Err(e) => {
+                    set_confirm_open.set(false);
+                    set_error.set(Some(e));
+                }
             }
         });
     };
@@ -118,6 +136,15 @@ pub fn Accounts() -> impl IntoView {
             open=import_open
             set_open=set_import_open
             on_imported=Callback::new(move |_| refresh())
+        />
+        <ConfirmModal
+            open=confirm_open
+            title="删除会计科目"
+            message=Signal::derive(move || "删除后不可恢复；有下级科目或已有发生额的科目不允许删除。请确认是否继续？".to_string())
+            require_reason=true
+            confirm_label="删除"
+            on_cancel=Callback::new(move |_| set_confirm_open.set(false))
+            on_confirm=Callback::new(do_delete)
         />
     }
 }
@@ -213,7 +240,12 @@ fn AccountRow(
             <td class="text-center border-l border-border" on:click=move |ev| ev.stop_propagation()>
                 <div class="flex items-center justify-center gap-4">
                     <button class="text-xs text-brand" on:click=move |_| on_edit.run(edit_acc.clone())>"编辑"</button>
-                    <button class="text-xs text-danger inline-flex" on:click=move |_| on_delete.run(del_id.clone())>
+                    <button
+                        class="text-xs text-danger inline-flex"
+                        title="删除科目"
+                        aria-label="删除科目"
+                        on:click=move |_| on_delete.run(del_id.clone())
+                    >
                         <Trash size=12 />
                     </button>
                 </div>

@@ -1,6 +1,7 @@
 pub mod breadcrumb;
 pub mod company_edit_modal;
 pub mod company_switcher;
+pub mod confirm_modal;
 pub mod header;
 pub mod modal;
 pub mod shell;

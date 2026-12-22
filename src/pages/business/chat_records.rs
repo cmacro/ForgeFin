@@ -14,12 +14,14 @@ const SOURCE_TYPE: &str = "chat_record";
 #[component]
 pub fn ChatRecords() -> impl IntoView {
     let (selected_id, set_selected_id) = signal(Option::<i64>::None);
+    let (page, set_page) = signal(1i32);
 
-    let initial = LocalResource::new(|| async move {
+    let initial = LocalResource::new(move || async move {
+        let current_page = page.get();
         let records = ipc::list_raw_records(&RawRecordFilter {
             source_type: Some(SOURCE_TYPE.to_string()),
             batch_id: None,
-            page: 1,
+            page: current_page,
             page_size: 50,
         })
         .await;
@@ -65,7 +67,13 @@ pub fn ChatRecords() -> impl IntoView {
                                     </div>
                                 </div>
                                 <div class="page-status-bar">
-                                    <Pagination total=p.total current=p.page page_size=p.page_size />
+                                    <Pagination
+                                        total=p.total
+                                        current=p.page
+                                        page_size=p.page_size
+                                        on_page_change=Callback::new(move |n| set_page.set(n))
+                                        on_page_size_change=Callback::new(move |_| set_page.set(1))
+                                    />
                                 </div>
                             }
                                 .into_any()

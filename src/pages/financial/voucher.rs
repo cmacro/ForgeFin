@@ -6,6 +6,7 @@ use lucide_leptos::{
 use crate::components::charts::badge::{status_variant, Badge};
 use crate::components::charts::kpi_card::{KpiAccent, KpiCard};
 use crate::components::form::search_form::{FieldKind, SearchField, SearchForm, SelectOption};
+use crate::components::layout::confirm_modal::ConfirmModal;
 use crate::components::layout::tabs::{TabItem, Tabs};
 use crate::components::table::pagination::Pagination;
 use crate::components::voucher::print_modal::VoucherPrintModal;
@@ -93,7 +94,22 @@ pub fn VoucherManagement(#[prop(default = false)] audit_mode: bool) -> impl Into
         },
     ];
 
-    let on_search = move |_| {
+    let on_search = move |values: std::collections::BTreeMap<String, String>| {
+        set_filter.set(VoucherFilter {
+            date_from: values.get("date_from").cloned(),
+            date_to: values.get("date_to").cloned(),
+            voucher_no: values.get("voucher_no").cloned(),
+            voucher_type: values.get("voucher_type").cloned(),
+            status: values.get("status").cloned().or_else(|| {
+                if audit_mode {
+                    Some("unaudited".to_string())
+                } else {
+                    None
+                }
+            }),
+            page: None,
+            page_size: Some(20),
+        });
         set_page.set(1);
         vouchers.refetch();
     };
@@ -147,6 +163,11 @@ pub fn VoucherManagement(#[prop(default = false)] audit_mode: bool) -> impl Into
                                             total=p.total
                                             current=p.page
                                             page_size=p.page_size
+                                            on_page_change=Callback::new(move |n| set_page.set(n))
+                                            on_page_size_change=Callback::new(move |sz| {
+                                                set_filter.update(|f| f.page_size = Some(sz));
+                                                set_page.set(1);
+                                            })
                                         />
                                     </div>
                                     </>
@@ -273,9 +294,9 @@ fn SummaryStats(vouchers: LocalResource<Result<VoucherPage, String>>) -> impl In
                             <span>{format!("本页 {} 条", p.items.len())}</span>
                             <span>{format!("已审核 {}", audited)}</span>
                             <span>{format!("未审核 {}", unaudited)}</span>
-                            <span>{format!("借方 {} 分", debit)}</span>
-                            <span>{format!("贷方 {} 分", credit)}</span>
-                            <span>{format!("差额 {} 分", debit - credit)}</span>
+                            <span>{format!("借方 {}", crate::format::format_cents(debit))}</span>
+                            <span>{format!("贷方 {}", crate::format::format_cents(credit))}</span>
+                            <span>{format!("差额 {}", crate::format::format_cents(debit - credit))}</span>
                         </div>
                     }.into_any()
                 } else {
@@ -337,8 +358,8 @@ fn DataTable(
                         <th>"凭证日期"</th>
                         <th>"摘要"</th>
                         <th>"凭证类型"</th>
-                        <th class="data-table-num">"借方(分)"</th>
-                        <th class="data-table-num">"贷方(分)"</th>
+                        <th class="data-table-num">"借方金额"</th>
+                        <th class="data-table-num">"贷方金额"</th>
                         <th>"制单人"</th>
                         <th>"审核人"</th>
                         <th class="text-center">"审核状态"</th>
@@ -402,8 +423,8 @@ fn RowItem(
             <td class="data-table-num">{row.voucher_date.clone()}</td>
             <td>{row.summary.clone()}</td>
             <td>{row.voucher_type.clone()}</td>
-            <td class="data-table-num">{row.debit_total.clone()}</td>
-            <td class="data-table-num">{row.credit_total.clone()}</td>
+            <td class="data-table-num">{crate::ipc::cents_to_yuan(&row.debit_total)}</td>
+            <td class="data-table-num">{crate::ipc::cents_to_yuan(&row.credit_total)}</td>
             <td>{row.operator_name.clone().unwrap_or("—".to_string())}</td>
             <td>{row.auditor_name.clone().unwrap_or("—".to_string())}</td>
             <td class="text-center">
@@ -429,6 +450,29 @@ fn VoucherDetail(
     on_delete: Callback<String>,
 ) -> impl IntoView {
     let (audit_comment, set_audit_comment) = signal(String::new());
+    let (delete_open, set_delete_open) = signal(false);
+    let (delete_id, set_delete_id) = signal(String::new());
+    let (audit_open, set_audit_open) = signal(false);
+    let (audit_id, set_audit_id) = signal(String::new());
+    let (audit_pending_comment, set_audit_pending_comment) = signal(Option::<String>::None);
+    let (audit_status, set_audit_status) = signal(String::new());
+
+    let do_delete_confirm = move |_reason: Option<String>| {
+        let id = delete_id.get_untracked();
+        set_delete_open.set(false);
+        if !id.is_empty() {
+            on_delete.run(id);
+        }
+    };
+    let do_audit_confirm = move |_reason: Option<String>| {
+        let id = audit_id.get_untracked();
+        let comment = audit_pending_comment.get_untracked();
+        set_audit_open.set(false);
+        if !id.is_empty() {
+            on_audit.run((id, comment));
+        }
+    };
+
     view! {
         <div class="card flex flex-col min-h-0">
             <div class="card-header">
@@ -449,6 +493,7 @@ fn VoucherDetail(
                             let vid_for_delete = vid.clone();
                             let vid_for_audit = vid.clone();
                             let status = voucher.status.clone();
+                            let status_for_click = status.clone();
                             let logs = d.audit_logs;
                             let entries = d.entries;
                             let logs_clone = logs.clone();
@@ -470,8 +515,8 @@ fn VoucherDetail(
                                             <th>"科目编码"</th>
                                             <th>"科目名称"</th>
                                             <th>"摘要"</th>
-                                            <th class="data-table-num">"借方(分)"</th>
-                                            <th class="data-table-num">"贷方(分)"</th>
+                                            <th class="data-table-num">"借方金额"</th>
+                                            <th class="data-table-num">"贷方金额"</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -481,8 +526,8 @@ fn VoucherDetail(
                                                 <td class="data-table-num">{entry.account_code.clone()}</td>
                                                 <td>{entry.account_name.clone()}</td>
                                                 <td>{entry.summary.clone().unwrap_or("—".to_string())}</td>
-                                                <td class="data-table-num">{entry.debit.clone()}</td>
-                                                <td class="data-table-num">{entry.credit.clone()}</td>
+                                                <td class="data-table-num">{crate::ipc::cents_to_yuan(&entry.debit)}</td>
+                                                <td class="data-table-num">{crate::ipc::cents_to_yuan(&entry.credit)}</td>
                                             </tr>
                                         </For>
                                     </tbody>
@@ -501,16 +546,29 @@ fn VoucherDetail(
                                 <div class="modal-form-actions mt-2">
                                     <button
                                         class="btn btn-outline"
-                                        on:click=move |_| on_delete.run(vid_for_delete.clone())
+                                        on:click={
+                                            let vid = vid_for_delete.clone();
+                                            move |_| {
+                                                set_delete_id.set(vid.clone());
+                                                set_delete_open.set(true);
+                                            }
+                                        }
                                     >
                                         <Trash size=12 />
                                         "删除"
                                     </button>
                                     <button
                                         class="btn btn-primary"
-                                        on:click=move |_| {
-                                            let c = audit_comment.get();
-                                            on_audit.run((vid_for_audit.clone(), if c.is_empty() { None } else { Some(c) }))
+                                        on:click={
+                                            let vid = vid_for_audit.clone();
+                                            let st = status_for_click.clone();
+                                            move |_| {
+                                                let c = audit_comment.get();
+                                                set_audit_id.set(vid.clone());
+                                                set_audit_status.set(st.clone());
+                                                set_audit_pending_comment.set(if c.is_empty() { None } else { Some(c) });
+                                                set_audit_open.set(true);
+                                            }
                                         }
                                     >
                                         <Check size=12 />
@@ -568,6 +626,26 @@ fn VoucherDetail(
                 }}
             </Suspense>
         </div>
+        <ConfirmModal
+            open=delete_open
+            title="删除凭证"
+            message=Signal::derive(move || "确定删除该凭证？删除后不可恢复，且会写入审计日志。".to_string())
+            require_reason=true
+            confirm_label="删除"
+            on_cancel=Callback::new(move |_| set_delete_open.set(false))
+            on_confirm=Callback::new(do_delete_confirm)
+        />
+        <ConfirmModal
+            open=audit_open
+            title="凭证审核"
+            message=Signal::derive(move || {
+                let action = if audit_status.get() == "audited" { "反审核" } else { "审核" };
+                format!("确定{action}该凭证？操作将记录操作人、时间与意见。")
+            })
+            confirm_label="确认"
+            on_cancel=Callback::new(move |_| set_audit_open.set(false))
+            on_confirm=Callback::new(do_audit_confirm)
+        />
     }
 }
 

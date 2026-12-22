@@ -12,6 +12,7 @@ use crate::ipc::{self};
 #[component]
 pub fn AuditLog() -> impl IntoView {
     let (page, set_page) = signal(1i32);
+    let (page_size, set_page_size) = signal(20i32);
     let (entity_type, set_entity_type) = signal(String::new());
     let (entity_id, set_entity_id) = signal(String::new());
 
@@ -19,18 +20,21 @@ pub fn AuditLog() -> impl IntoView {
         let t = entity_type.get();
         let id = entity_id.get();
         let p = page.get();
+        let size = page_size.get();
         async move {
             ipc::list_audit_logs(
                 if t.is_empty() { None } else { Some(t) },
                 if id.is_empty() { None } else { Some(id) },
                 p,
-                20,
+                size,
             )
             .await
         }
     });
 
-    let on_search = move |_| {
+    let on_search = move |values: std::collections::BTreeMap<String, String>| {
+        set_entity_type.set(values.get("entity_type").cloned().unwrap_or_default());
+        set_entity_id.set(values.get("entity_id").cloned().unwrap_or_default());
         set_page.set(1);
         logs.refetch();
     };
@@ -71,8 +75,8 @@ pub fn AuditLog() -> impl IntoView {
                     {move || Suspend::new(async move {
                         match logs.await {
                             Ok((items, total)) => {
-                                let page_size = 20;
                                 let current = page.get();
+                                let size = page_size.get();
                                 view! {
                                     <>
                                     <LogTable rows=items />
@@ -80,7 +84,12 @@ pub fn AuditLog() -> impl IntoView {
                                         <Pagination
                                             total=total
                                             current=current
-                                            page_size=page_size
+                                            page_size=size
+                                            on_page_change=Callback::new(move |n| set_page.set(n))
+                                            on_page_size_change=Callback::new(move |sz| {
+                                                set_page_size.set(sz);
+                                                set_page.set(1);
+                                            })
                                         />
                                     </div>
                                     </>

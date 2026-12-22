@@ -1,10 +1,11 @@
 use leptos::prelude::*;
 use lucide_leptos::{Pen, Plus, Settings2, Trash};
 
+use crate::components::layout::confirm_modal::ConfirmModal;
 use crate::components::layout::modal::Modal;
 use crate::components::table::pagination::Pagination;
 use crate::components::voucher::generation_modal::SummaryVoucherModal;
-use crate::ipc::{self, DataSummaryInput, DataSummaryPage, DataSummaryRecord, FeeRate};
+use crate::ipc::{self, DataSummaryInput, DataSummaryRecord};
 
 const PAGE_SIZE: i32 = 50;
 
@@ -37,7 +38,7 @@ pub fn DataSummary() -> impl IntoView {
     let (date_from, set_date_from) = signal(Option::<String>::None);
     let (date_to, set_date_to) = signal(Option::<String>::None);
     let (category_filter, set_category_filter) = signal(Option::<String>::None);
-    let (project_filter, set_project_filter) = signal(Option::<String>::None);
+    let (project_filter, _set_project_filter) = signal(Option::<String>::None);
 
     let data = LocalResource::new(move || async move {
         ipc::list_data_summaries(&ipc::DataSummaryFilter {
@@ -59,6 +60,8 @@ pub fn DataSummary() -> impl IntoView {
 
     let (rate_open, set_rate_open) = signal(false);
     let (gen_open, set_gen_open) = signal(false);
+    let (confirm_open, set_confirm_open) = signal(false);
+    let (confirm_id, set_confirm_id) = signal(Option::<i64>::None);
 
     let open_new = move || {
         set_editing.set(None);
@@ -73,10 +76,25 @@ pub fn DataSummary() -> impl IntoView {
     };
 
     let on_delete = move |id: i64| {
+        set_confirm_id.set(Some(id));
+        set_confirm_open.set(true);
+    };
+
+    let do_delete = move |_reason: Option<String>| {
+        let Some(id) = confirm_id.get_untracked() else {
+            set_confirm_open.set(false);
+            return;
+        };
         leptos::task::spawn_local(async move {
             match ipc::delete_data_summary(id).await {
-                Ok(_) => refresh(),
-                Err(e) => set_error.set(Some(e)),
+                Ok(_) => {
+                    set_confirm_open.set(false);
+                    refresh();
+                }
+                Err(e) => {
+                    set_confirm_open.set(false);
+                    set_error.set(Some(e));
+                }
             }
         });
     };
@@ -185,11 +203,11 @@ pub fn DataSummary() -> impl IntoView {
                                                     <td>{row.project.clone()}</td>
                                                     <td class="text-secondary">{row.reason.clone().unwrap_or_default()}</td>
                                                     <td>{row.payment_method.as_ref().map(|m| payment_method_label(m).to_string()).unwrap_or_default()}</td>
-                                                    <td class="data-table-num">{row.payment_amount.clone()}</td>
-                                                    <td class="data-table-num">{row.fee.clone()}</td>
-                                                    <td class="data-table-num text-money">{row.actual_income.clone()}</td>
-                                                    <td class="data-table-num text-money">{row.expense.clone()}</td>
-                                                    <td class="data-table-num">{row.balance.clone().unwrap_or_default()}</td>
+                                                    <td class="data-table-num text-money">{crate::format::format_amount_str(&row.payment_amount)}</td>
+                                                    <td class="data-table-num text-money">{crate::format::format_amount_str(&row.fee)}</td>
+                                                    <td class="data-table-num text-money">{crate::format::format_amount_str(&row.actual_income)}</td>
+                                                    <td class="data-table-num text-money">{crate::format::format_amount_str(&row.expense)}</td>
+                                                    <td class="data-table-num text-money">{row.balance.as_deref().map(crate::format::format_amount_str).unwrap_or_default()}</td>
                                                     <td>
                                                         {let (label, tag) = source_label(&row.source_info);
                                                         view! { <span class=format!("tag {tag}")>{label}</span> }}
@@ -210,6 +228,8 @@ pub fn DataSummary() -> impl IntoView {
                                                             </button>
                                                             <button
                                                                 class="text-xs text-danger inline-flex"
+                                                                title="删除汇总"
+                                                                aria-label="删除汇总"
                                                                 on:click={
                                                                     let id = row.id;
                                                                     move |_| on_delete(id)
@@ -228,6 +248,15 @@ pub fn DataSummary() -> impl IntoView {
                                             <p class="empty-state-desc">"暂无数据汇总记录,点击「新增汇总」开始。"</p>
                                         </div>
                                     </Show>
+                                    <div class="border-t border-border-light">
+                                        <Pagination
+                                            total=p.total
+                                            current=p.page
+                                            page_size=p.page_size
+                                            on_page_change=Callback::new(move |n| set_page.set(n))
+                                            on_page_size_change=Callback::new(move |_| set_page.set(1))
+                                        />
+                                    </div>
                                 </div>
                             }.into_any()
                         }
@@ -245,6 +274,15 @@ pub fn DataSummary() -> impl IntoView {
             on_saved=Callback::new(move |_| refresh())
         />
         <FeeRateModal open=rate_open set_open=set_rate_open />
+        <ConfirmModal
+            open=confirm_open
+            title="删除数据汇总"
+            message=Signal::derive(move || "删除后不可恢复，且可能影响已生成凭证的来源追溯。请确认是否删除该条汇总？".to_string())
+            require_reason=true
+            confirm_label="删除"
+            on_cancel=Callback::new(move |_| set_confirm_open.set(false))
+            on_confirm=Callback::new(do_delete)
+        />
         <SummaryVoucherModal
             open=gen_open
             set_open=set_gen_open

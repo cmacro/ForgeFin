@@ -3,8 +3,7 @@ use lucide_leptos::X;
 
 /// 通用模态对话框。
 ///
-/// `children` 应包含表单主体与底部按钮区。底部按钮区建议使用 `.modal-footer`
-/// 容器(实际渲染由 children 内部决定,本组件不强制结构)。
+/// 支持 `Esc` 关闭、进入时自动聚焦，并带 `role="dialog"` / `aria-modal` 语义。
 #[component]
 pub fn Modal(
     open: ReadSignal<bool>,
@@ -18,9 +17,35 @@ pub fn Modal(
         Some("lg") => "modal modal-lg",
         _ => "modal",
     };
+    let overlay_ref = NodeRef::<leptos::html::Div>::new();
+
+    Effect::new(move |_| {
+        if open.get() {
+            if let Some(el) = overlay_ref.get() {
+                let _ = el.focus();
+            }
+        }
+    });
+
+    let on_keydown = move |ev: leptos::ev::KeyboardEvent| {
+        if ev.key() == "Escape" {
+            ev.prevent_default();
+            on_close.run(());
+        }
+    };
+
     view! {
         <Show when=move || open.get()>
-            <div class="modal-overlay" on:click=move |_| on_close.run(())>
+            <div
+                class="modal-overlay"
+                node_ref=overlay_ref
+                tabindex="-1"
+                role="dialog"
+                aria-modal="true"
+                aria-label=title
+                on:click=move |_| on_close.run(())
+                on:keydown=on_keydown
+            >
                 <div class=size_class on:click=move |ev| ev.stop_propagation()>
                     <div class="modal-header">
                         <span class="modal-title">{title}</span>

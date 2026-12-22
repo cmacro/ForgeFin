@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use leptos::prelude::*;
 
+use crate::components::layout::confirm_modal::ConfirmModal;
 use crate::ipc::{self, RawRecord};
 
 /// 银行流水页面工具条下方的"余额连续性确认"操作条。
@@ -57,43 +58,43 @@ pub fn BankFlowBalanceBar(items: Vec<RawRecord>, on_changed: Callback<()>) -> im
 
     let (pending, set_pending) = signal(false);
     let (error, set_error) = signal(Option::<String>::None);
+    let (confirm_open, set_confirm_open) = signal(false);
+    let (confirm_action, set_confirm_action) = signal("confirm");
 
-    let on_confirm = {
-        let on_changed = on_changed;
-        move |_: leptos::ev::MouseEvent| {
-            let Some(batch_id) = selected_batch.get() else {
-                return;
-            };
-            set_error.set(None);
-            set_pending.set(true);
-            let on_changed = on_changed;
-            leptos::task::spawn_local(async move {
-                match ipc::confirm_bank_balance_batch(batch_id).await {
-                    Ok(_) => on_changed.run(()),
-                    Err(e) => set_error.set(Some(format!("确认失败: {e}"))),
-                }
-                set_pending.set(false);
-            });
-        }
+    let ask_confirm = move |action: &'static str| {
+        set_confirm_action.set(action);
+        set_confirm_open.set(true);
     };
 
-    let on_unconfirm = {
+    let do_action = move |_reason: Option<String>| {
+        let Some(batch_id) = selected_batch.get() else {
+            set_confirm_open.set(false);
+            return;
+        };
+        let action = confirm_action.get_untracked();
+        set_confirm_open.set(false);
+        set_error.set(None);
+        set_pending.set(true);
         let on_changed = on_changed;
-        move |_: leptos::ev::MouseEvent| {
-            let Some(batch_id) = selected_batch.get() else {
-                return;
+        leptos::task::spawn_local(async move {
+            let result = if action == "unconfirm" {
+                ipc::unconfirm_bank_balance_batch(batch_id).await
+            } else {
+                ipc::confirm_bank_balance_batch(batch_id).await
             };
-            set_error.set(None);
-            set_pending.set(true);
-            let on_changed = on_changed;
-            leptos::task::spawn_local(async move {
-                match ipc::unconfirm_bank_balance_batch(batch_id).await {
-                    Ok(_) => on_changed.run(()),
-                    Err(e) => set_error.set(Some(format!("撤销失败: {e}"))),
+            match result {
+                Ok(_) => on_changed.run(()),
+                Err(e) => {
+                    let label = if action == "unconfirm" {
+                        "撤销失败"
+                    } else {
+                        "确认失败"
+                    };
+                    set_error.set(Some(format!("{label}: {e}")));
                 }
-                set_pending.set(false);
-            });
-        }
+            }
+            set_pending.set(false);
+        });
     };
 
     let has_batches = move || !batches.get().is_empty();
@@ -165,7 +166,7 @@ pub fn BankFlowBalanceBar(items: Vec<RawRecord>, on_changed: Callback<()>) -> im
                         <button
                             class="btn btn-sm btn-primary"
                             disabled=move || pending.get() || stats().map(|s| s.mismatch == 0).unwrap_or(true)
-                            on:click=on_confirm
+                            on:click=move |_| ask_confirm("confirm")
                         >
                             "确认余额"
                         </button>
@@ -175,7 +176,7 @@ pub fn BankFlowBalanceBar(items: Vec<RawRecord>, on_changed: Callback<()>) -> im
                     <button
                         class="btn btn-sm btn-outline"
                         disabled=move || pending.get()
-                        on:click=on_unconfirm
+                        on:click=move |_| ask_confirm("unconfirm")
                     >
                         "撤销确认"
                     </button>
@@ -189,6 +190,28 @@ pub fn BankFlowBalanceBar(items: Vec<RawRecord>, on_changed: Callback<()>) -> im
                 </Show>
             </Show>
         </div>
+        <ConfirmModal
+            open=confirm_open
+            title="银行流水余额确认"
+            message=Signal::derive(move || {
+                let action = confirm_action.get();
+                match stats() {
+                    Some(s) if action == "unconfirm" => format!(
+                        "将撤销批次 {} 的余额确认：共 {} 行，其中余额不平 {} 行。撤销后不平行将重新显示红色告警。",
+                        selected_batch.get().unwrap_or(0), s.total, s.mismatch
+                    ),
+                    Some(s) => format!(
+                        "将确认批次 {} 的余额校验结果：共 {} 行，余额不平 {} 行。确认后不平行不再显示红色告警，操作将记入审计日志。",
+                        selected_batch.get().unwrap_or(0), s.total, s.mismatch
+                    ),
+                    None => "请选择需要确认的批次。".to_string(),
+                }
+            })
+            require_reason=true
+            confirm_label="确认"
+            on_cancel=Callback::new(move |_| set_confirm_open.set(false))
+            on_confirm=Callback::new(do_action)
+        />
     }
 }
 

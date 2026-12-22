@@ -3,6 +3,7 @@ use lucide_leptos::{RefreshCw, Scale};
 
 use crate::components::charts::kpi_card::{KpiAccent, KpiCard};
 use crate::components::form::search_form::{FieldKind, SearchField, SearchForm, SelectOption};
+use crate::components::layout::confirm_modal::ConfirmModal;
 use crate::components::layout::tabs::{TabItem, Tabs};
 use crate::components::reconciliation::diff_list::DiffList;
 use crate::components::reconciliation::diff_review_modal::DiffReviewModal;
@@ -54,13 +55,21 @@ fn ReconcilePanel(
     let (loading, set_loading) = signal(false);
     let (error, set_error) = signal(Option::<String>::None);
     let (result, set_result) = signal(Option::<ipc::ReconcileResult>::None);
+    let (confirm_open, set_confirm_open) = signal(false);
 
-    let reconcile = move |_| {
+    let ask_reconcile = move |_| {
         let d = date.get();
         if d.trim().is_empty() {
             set_error.set(Some("请选择对账日期".to_string()));
             return;
         }
+        set_error.set(None);
+        set_confirm_open.set(true);
+    };
+
+    let do_reconcile = move |_reason: Option<String>| {
+        let d = date.get_untracked();
+        set_confirm_open.set(false);
         set_loading.set(true);
         set_error.set(None);
         leptos::task::spawn_local(async move {
@@ -96,7 +105,7 @@ fn ReconcilePanel(
                     <button
                         class="btn btn-primary"
                         disabled=loading
-                        on:click=move |_| reconcile(())
+                        on:click=ask_reconcile
                     >
                         <Scale size=14 />
                         {move || if loading.get() { "对账中…" } else { "开始对账" }}
@@ -127,12 +136,24 @@ fn ReconcilePanel(
                 </Show>
             </div>
         </div>
+        <ConfirmModal
+            open=confirm_open
+            title="开始对账"
+            message=Signal::derive(move || format!(
+                "将对日期 {} 执行订单流水、银行流水、数据汇总三方勾稽，并生成差异清单。请确认日期范围是否正确。",
+                date.get()
+            ))
+            confirm_label="开始对账"
+            on_cancel=Callback::new(move |_| set_confirm_open.set(false))
+            on_confirm=Callback::new(do_reconcile)
+        />
     }
 }
 
 #[component]
 fn DiffListPanel() -> impl IntoView {
     let (page, set_page) = signal(1i32);
+    let (page_size, set_page_size) = signal(20i32);
     let (date_filter, set_date_filter) = signal(String::new());
     let (status_filter, set_status_filter) = signal(String::new());
 
@@ -140,6 +161,7 @@ fn DiffListPanel() -> impl IntoView {
         let date = date_filter.get();
         let status = status_filter.get();
         let p = page.get();
+        let size = page_size.get();
         async move {
             ipc::list_reconciliation_items(
                 if date.is_empty() { None } else { Some(date) },
@@ -149,7 +171,7 @@ fn DiffListPanel() -> impl IntoView {
                     Some(status)
                 },
                 p,
-                20,
+                size,
             )
             .await
         }
@@ -182,7 +204,9 @@ fn DiffListPanel() -> impl IntoView {
         items.refetch();
     };
 
-    let on_search = move |_| {
+    let on_search = move |values: std::collections::BTreeMap<String, String>| {
+        set_date_filter.set(values.get("date").cloned().unwrap_or_default());
+        set_status_filter.set(values.get("status").cloned().unwrap_or_default());
         set_page.set(1);
         items.refetch();
     };
@@ -236,6 +260,11 @@ fn DiffListPanel() -> impl IntoView {
                                         total=p.total
                                         current=p.page
                                         page_size=p.page_size
+                                        on_page_change=Callback::new(move |n| set_page.set(n))
+                                        on_page_size_change=Callback::new(move |sz| {
+                                            set_page_size.set(sz);
+                                            set_page.set(1);
+                                        })
                                     />
                                 </div>
                                 </>

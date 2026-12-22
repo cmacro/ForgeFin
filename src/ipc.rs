@@ -579,14 +579,12 @@ pub async fn upsert_project_account_map(
     .await
 }
 
-/// 分（整数文本）→ 元（两位小数文本）。界面统一走这里，避免各页面各写一套。
+/// 分（整数文本）→ 元（两位小数 + 千分位文本）。界面统一走这里，避免各页面各写一套。
 pub fn cents_to_yuan(cents: &str) -> String {
     let Ok(value) = cents.trim().parse::<i64>() else {
         return cents.to_string();
     };
-    let sign = if value < 0 { "-" } else { "" };
-    let abs = value.abs();
-    format!("{sign}{}.{:02}", abs / 100, abs % 100)
+    crate::format::format_cents(value)
 }
 
 pub async fn create_account(input: &AccountInput) -> Result<Account, String> {
@@ -608,7 +606,7 @@ pub async fn delete_account(id: String) -> Result<(), String> {
 pub async fn list_contacts(contact_type: Option<String>) -> Result<Vec<Contact>, String> {
     invoke(
         "list_contacts_cmd",
-        &serde_json::json!({"contact_type": contact_type}),
+        &serde_json::json!({"contactType": contact_type}),
     )
     .await
 }
@@ -656,7 +654,7 @@ pub async fn audit_voucher(id: String, comment: Option<String>) -> Result<Vouche
 pub async fn next_voucher_no(voucher_type: String, voucher_date: String) -> Result<String, String> {
     invoke(
         "next_voucher_no_cmd",
-        &serde_json::json!({"voucher_type": voucher_type, "voucher_date": voucher_date}),
+        &serde_json::json!({"voucherType": voucher_type, "voucherDate": voucher_date}),
     )
     .await
 }
@@ -664,7 +662,7 @@ pub async fn next_voucher_no(voucher_type: String, voucher_date: String) -> Resu
 pub async fn backup_company(company_id: String) -> Result<String, String> {
     invoke(
         "backup_company_cmd",
-        &serde_json::json!({"company_id": company_id}),
+        &serde_json::json!({"companyId": company_id}),
     )
     .await
 }
@@ -684,7 +682,7 @@ pub async fn restore_company(
 ) -> Result<(), String> {
     invoke(
         "restore_company_cmd",
-        &serde_json::json!({"company_id": company_id, "backup_path": backup_path, "confirm": confirm}),
+        &serde_json::json!({"companyId": company_id, "backupPath": backup_path, "confirm": confirm}),
     )
     .await
 }
@@ -1325,7 +1323,9 @@ pub fn get_stored_import_dir() -> Option<String> {
 }
 
 pub fn set_stored_import_dir(path: &str) {
-    let window = web_sys::window().unwrap();
+    let Some(window) = web_sys::window() else {
+        return;
+    };
     if let Ok(Some(storage)) = window.local_storage() {
         let _ = storage.set(IMPORT_DIR_KEY, path);
     }

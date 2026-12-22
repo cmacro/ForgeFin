@@ -23,6 +23,11 @@
   --color-tertiary: #86909c;
   --color-placeholder: #c9cdd4;
   --color-disabled: #c9cdd4;
+  --color-on-brand: #ffffff;
+  --color-border-strong: #b8c0cc;
+  --color-scrollbar-thumb: #d6d9de;
+  --color-scrollbar-thumb-hover: #b8bcc4;
+  --color-overlay: rgba(17, 24, 39, .32);
 
   /* Fill */
   --color-main: #e5e6eb;
@@ -104,8 +109,16 @@ html.dark {
   --color-tertiary: #9ca3af;
   --color-placeholder: #6b7280;
   --color-disabled: #4b5563;
+  --color-on-brand: #ffffff;
+  --color-border-strong: #4b5563;
+  --color-scrollbar-thumb: #3a3a3a;
+  --color-scrollbar-thumb-hover: #505050;
+  --color-overlay: rgba(0, 0, 0, .55);
   --color-main: #303030;
   --color-muted: #202020;
+  --color-brand: #1677ff;
+  --color-brand-hover: #4096ff;
+  --color-brand-active: #0958d9;
   --color-brand-soft: rgba(22, 119, 255, .15);
   --color-success: #49aa19;
   --color-success-soft: rgba(73, 170, 25, .15);
@@ -116,7 +129,11 @@ html.dark {
   --color-info: #1677ff;
   --color-info-soft: rgba(22, 119, 255, .15);
   --color-sidebar: #111827;
+  --color-sidebar-text: #d1d5db;
   --color-sidebar-muted: #6b7280;
+  --color-sidebar-hover: rgba(255, 255, 255, .08);
+  --color-sidebar-active: #1677ff;
+  --color-sidebar-active-text: #ffffff;
   --color-draft: #9ca3af;
   --color-draft-soft: rgba(255, 255, 255, .06);
   --color-pending: #fa8c16;

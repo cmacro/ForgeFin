@@ -6,7 +6,7 @@
   .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, .45);
+    background: var(--color-overlay);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -16,7 +16,7 @@
 
   .modal {
     width: 100%;
-    max-width: 520px;
+    max-width: 720px;
     max-height: calc(100vh - 48px);
     display: flex;
     flex-direction: column;
@@ -27,11 +27,11 @@
   }
 
   .modal.modal-sm {
-    max-width: 400px;
+    max-width: 480px;
   }
 
   .modal.modal-lg {
-    max-width: 768px;
+    max-width: 720px;
   }
 
   .modal-header {

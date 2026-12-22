@@ -322,7 +322,9 @@ pub fn RawRecordToolbar(state: RawRecordFilterState) -> impl IntoView {
                     set_open_clone.set(false);
                 });
             // 取出 JS 端函数句柄(独立于 Closure 生命周期的 JsValue,Send+Sync)
-            let func: js_sys::Function = closure.as_ref().clone().dyn_into().unwrap();
+            let Ok(func) = closure.as_ref().clone().dyn_into::<js_sys::Function>() else {
+                return;
+            };
             let _ = document.add_event_listener_with_callback("mousedown", &func);
             // closure 转移给 JS(避免 rust 端 Drop 时 invalidate JS 回调)
             closure.forget();
@@ -393,7 +395,15 @@ pub fn RawRecordToolbar(state: RawRecordFilterState) -> impl IntoView {
                 </Show>
             </div>
 
-            <button class="btn btn-sm btn-outline" on:click=clear_query>"✕"</button>
+            <button
+                class="btn btn-sm btn-outline"
+                type="button"
+                title="清除"
+                aria-label="清除查询"
+                on:click=clear_query
+            >
+                "✕"
+            </button>
         </div>
     }
 }
@@ -597,10 +607,10 @@ fn RowItem(
                 <td class="data-table-num">{highlight_text(&row.record_date.as_deref().unwrap_or("—"), query.get())}</td>
             </Show>
             <Show when=move || columns.get().get("amount_total").copied().unwrap_or(true)>
-                <td class="data-table-num">{highlight_text(&row.amount_total.as_deref().unwrap_or("—"), query.get())}</td>
+                <td class="data-table-num text-money">{crate::format::format_amount_str(row.amount_total.as_deref().unwrap_or("—"))}</td>
             </Show>
             <Show when=move || columns.get().get("balance").copied().unwrap_or(true)>
-                <td class="data-table-num balance-cell">{highlight_text(&row.balance.as_deref().unwrap_or("—"), query.get())}</td>
+                <td class="data-table-num text-money balance-cell">{crate::format::format_amount_str(row.balance.as_deref().unwrap_or("—"))}</td>
             </Show>
             <Show when=move || columns.get().get("counterpart_info").copied().unwrap_or(true)>
                 <td>{highlight_text(&row.counterpart_info.as_deref().unwrap_or("—"), query.get())}</td>
@@ -622,7 +632,7 @@ fn StatusCell(status: String) -> impl IntoView {
     let label = status_cn(&status);
     let class_name = status_class(&status);
     view! {
-        <span class={format!("text-13 {class_name}")}>{label}</span>
+        <span class={format!("tag {class_name}")}>{label}</span>
     }
 }
 
@@ -697,6 +707,17 @@ fn status_cn(status: &str) -> String {
         "matched" => "已匹配",
         "approved" => "已审核",
         "rejected" => "已驳回",
+        "ok" => "正常",
+        "mismatch" => "不平",
+        "skip" => "跳过",
+        "confirmed" => "已确认",
+        "draft" => "草稿",
+        "audited" => "已审核",
+        "posted" => "已过账",
+        "voided" => "已作废",
+        "ignored" => "已忽略",
+        "failed" => "导入失败",
+        "imported" => "已导入",
         _ => status,
     }
     .to_string()
@@ -704,10 +725,13 @@ fn status_cn(status: &str) -> String {
 
 fn status_class(status: &str) -> &'static str {
     match status {
-        "pending" => "text-warning",
-        "matched" => "text-success",
-        "approved" => "text-success",
-        "rejected" => "text-danger",
-        _ => "text-tertiary",
+        "pending" => "tag-pending",
+        "matched" | "approved" | "ok" | "confirmed" | "audited" | "posted" | "imported" => {
+            "tag-success"
+        }
+        "mismatch" | "rejected" | "failed" => "tag-danger",
+        "voided" => "tag-archived",
+        "ignored" | "skip" => "tag-draft",
+        _ => "tag-draft",
     }
 }

@@ -298,6 +298,30 @@ impl NavState {
 }
 
 impl NavKey {
+    pub fn group(&self) -> &'static str {
+        match self {
+            NavKey::Home => "首页",
+            NavKey::VoucherManagement
+            | NavKey::VoucherEntry
+            | NavKey::VoucherAudit
+            | NavKey::VoucherQuery
+            | NavKey::ChartOfAccounts
+            | NavKey::Contacts
+            | NavKey::AccountBalance
+            | NavKey::DetailedLedger
+            | NavKey::GeneralLedger
+            | NavKey::TrialBalance => "总账",
+            NavKey::RawData
+            | NavKey::Reconciliation
+            | NavKey::AuditLog
+            | NavKey::BankFlow
+            | NavKey::OrderFlow
+            | NavKey::ChatRecords
+            | NavKey::DataSummary => "原始凭证",
+            _ => self.title(),
+        }
+    }
+
     pub fn title(&self) -> &'static str {
         match self {
             NavKey::Home => "财务概览",

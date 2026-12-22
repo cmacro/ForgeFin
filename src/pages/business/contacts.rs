@@ -1,6 +1,7 @@
 use leptos::prelude::*;
 use lucide_leptos::{Plus, Trash};
 
+use crate::components::layout::confirm_modal::ConfirmModal;
 use crate::components::layout::modal::Modal;
 use crate::components::table::pagination::Pagination;
 use crate::ipc::{self, Contact, ContactInput};
@@ -16,6 +17,9 @@ pub fn Contacts() -> impl IntoView {
     let (edit_open, set_edit_open) = signal(false);
     let (editing, set_editing) = signal(Option::<Contact>::None);
     let (error, set_error) = signal(Option::<String>::None);
+    let (page, set_page) = signal(1i32);
+    let (confirm_open, set_confirm_open) = signal(false);
+    let (confirm_id, set_confirm_id) = signal(Option::<String>::None);
 
     let refresh = move || contacts.refetch();
 
@@ -31,11 +35,26 @@ pub fn Contacts() -> impl IntoView {
         set_edit_open.set(true);
     };
 
-    let on_delete = move |id: String| {
+    let ask_delete = move |id: String| {
+        set_confirm_id.set(Some(id));
+        set_confirm_open.set(true);
+    };
+
+    let do_delete = move |_reason: Option<String>| {
+        let Some(id) = confirm_id.get() else {
+            set_confirm_open.set(false);
+            return;
+        };
         leptos::task::spawn_local(async move {
             match ipc::delete_contact(id).await {
-                Ok(_) => refresh(),
-                Err(e) => set_error.set(Some(e)),
+                Ok(_) => {
+                    set_confirm_open.set(false);
+                    refresh();
+                }
+                Err(e) => {
+                    set_confirm_open.set(false);
+                    set_error.set(Some(e));
+                }
             }
         });
     };
@@ -43,7 +62,7 @@ pub fn Contacts() -> impl IntoView {
     let filtered = move || {
         let list = contacts.get().and_then(|r| r.ok()).unwrap_or_default();
         list.into_iter()
-            .filter(|c| filter_type.get().is_none() || c.contact_type == filter_type.get().unwrap())
+            .filter(|c| filter_type.get().map_or(true, |t| c.contact_type == t))
             .filter(|c| {
                 let kw = keyword.get();
                 kw.is_empty()
@@ -97,10 +116,16 @@ pub fn Contacts() -> impl IntoView {
             </Show>
             <Suspense fallback=|| view! { <div class="text-tertiary p-4">"加载中…"</div> }>
                 {move || Suspend::new(async move {
+                    let current_page = page.get().max(1);
                     let _ = contacts.await;
-                    let rows = filtered();
+                    let all_rows = filtered();
+                    let rows_len = all_rows.len() as i32;
+                    let rows: Vec<Contact> = all_rows
+                        .into_iter()
+                        .skip(((current_page - 1) * 20) as usize)
+                        .take(20)
+                        .collect();
                     let rows_empty = rows.clone();
-                    let rows_len = rows.len() as i32;
                     let rows_for = rows.clone();
                     let rows_enumerated = move || rows_for.iter().cloned().enumerate().collect::<Vec<_>>();
                     view! {
@@ -140,7 +165,7 @@ pub fn Contacts() -> impl IntoView {
                                                         let c2 = c.clone();
                                                         view! {
                                                          <button class="text-xs text-brand" on:click=move |_| open_edit(c1.clone())>"编辑"</button>
-                                                         <button class="text-xs text-danger inline-flex" on:click=move |_| on_delete(c2.id.clone())>
+                                                         <button class="text-xs text-danger inline-flex" on:click=move |_| ask_delete(c2.id.clone())>
                                                             <Trash size=12 />
                                                         </button>
                                                         }}
@@ -157,7 +182,13 @@ pub fn Contacts() -> impl IntoView {
                                 </Show>
                             </div>
                             <div class="border-t border-border-light">
-                                <Pagination total=rows_len current=1 page_size=20 />
+                                <Pagination
+                                    total=rows_len
+                                    current=current_page
+                                    page_size=20
+                                    on_page_change=Callback::new(move |n| set_page.set(n))
+                                    on_page_size_change=Callback::new(move |_| set_page.set(1))
+                                />
                             </div>
                         </div>
                     }
@@ -169,6 +200,15 @@ pub fn Contacts() -> impl IntoView {
             editing=editing
             set_open=set_edit_open
             on_saved=Callback::new(move |_| refresh())
+        />
+        <ConfirmModal
+            open=confirm_open
+            title="删除客户/供应商"
+            message=Signal::derive(move || "删除后不可恢复，且可能影响关联单据。请确认是否删除该客户/供应商？".to_string())
+            require_reason=true
+            confirm_label="删除"
+            on_cancel=Callback::new(move |_| set_confirm_open.set(false))
+            on_confirm=Callback::new(do_delete)
         />
     }
 }

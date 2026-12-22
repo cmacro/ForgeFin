@@ -40,7 +40,7 @@
   }
 
   .page-title {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
     color: var(--color-primary);
   }
@@ -65,8 +65,20 @@
 
   .page-status-bar {
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    min-height: 40px;
     border-top: 1px solid var(--color-border-light);
     background: var(--color-surface);
+    font-size: 12.5px;
+    color: var(--color-tertiary);
+  }
+
+  .page-status-bar .pagination {
+    flex: 1 1 auto;
+    padding: 0;
   }
 
   /* ===========================
@@ -82,7 +94,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 0 12px;
+    padding: 0 20px;
     border-top: 1px solid var(--color-border);
     background: var(--color-surface);
     font-size: 12.5px;
@@ -220,7 +232,7 @@
 
   @media (min-width: 1024px) {
     .page-grid-detail {
-      grid-template-columns: 1fr 380px;
+      grid-template-columns: 1fr 420px;
     }
   }
 
@@ -266,7 +278,7 @@
     }
 
     .user-profile-info .name {
-      font-size: var(--text-sm);
+      font-size: 14px;
       line-height: 1.25;
       color: var(--color-primary);
       font-weight: 500;

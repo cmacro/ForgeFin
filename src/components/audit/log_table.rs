@@ -27,7 +27,7 @@ pub fn LogTable(rows: Vec<AuditLogEntry>) -> impl IntoView {
                             <td>{row.entity_type}</td>
                             <td>{row.entity_id.unwrap_or("—".to_string())}</td>
                             <td>
-                                <span class={format!("text-13 {}", action_class(&row.action))}>
+                                <span class={format!("tag {}", action_class(&row.action))}>
                                     {action_cn(&row.action)}
                                 </span>
                             </td>
@@ -65,10 +65,10 @@ fn action_cn(action: &str) -> String {
 
 fn action_class(action: &str) -> &'static str {
     match action {
-        "import_raw_file" => "text-info",
-        "reconcile" => "text-brand",
-        "approve_review" | "generate_voucher" => "text-success",
-        "reject_review" => "text-danger",
-        _ => "text-tertiary",
+        "import_raw_file" => "tag-info",
+        "reconcile" => "tag-posted",
+        "approve_review" | "generate_voucher" => "tag-success",
+        "reject_review" => "tag-danger",
+        _ => "tag-draft",
     }
 }

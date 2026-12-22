@@ -3,6 +3,7 @@ use lucide_leptos::{Plus, RotateCcw, ShieldPlus, Trash};
 
 use crate::auth::Session;
 use crate::components::layout::company_edit_modal::CompanyEditModal;
+use crate::components::layout::confirm_modal::ConfirmModal;
 use crate::components::layout::modal::Modal;
 use crate::ipc::{self, BackupEntry, Company};
 
@@ -15,6 +16,10 @@ pub fn CompanyManagement() -> impl IntoView {
     let (editing, set_editing) = signal(Option::<Company>::None);
     let (error, set_error) = signal(Option::<String>::None);
     let (info, set_info) = signal(Option::<String>::None);
+    let (confirm_open, set_confirm_open) = signal(false);
+    let (pending_action, set_pending_action) = signal("delete");
+    let (pending_id, set_pending_id) = signal(String::new());
+    let (pending_name, set_pending_name) = signal(String::new());
 
     let refresh = move || {
         companies.refetch();
@@ -33,23 +38,42 @@ pub fn CompanyManagement() -> impl IntoView {
         set_edit_open.set(true);
     };
 
-    let on_switch = move |id: String| {
-        leptos::task::spawn_local(async move {
-            match Session::switch_company(id).await {
-                Ok(_) => set_info.set(Some("已切换账套".to_string())),
-                Err(e) => set_error.set(Some(e)),
-            }
-        });
+    let on_switch = move |c: Company| {
+        set_pending_action.set("switch");
+        set_pending_id.set(c.id);
+        set_pending_name.set(c.name);
+        set_confirm_open.set(true);
     };
 
     let on_delete = move |c: Company| {
+        set_pending_action.set("delete");
+        set_pending_id.set(c.id);
+        set_pending_name.set(c.name);
+        set_confirm_open.set(true);
+    };
+
+    let do_confirm = move |_reason: Option<String>| {
+        let action = pending_action.get_untracked();
+        let id = pending_id.get_untracked();
+        let name = pending_name.get_untracked();
+        set_confirm_open.set(false);
+        if id.is_empty() {
+            return;
+        }
         leptos::task::spawn_local(async move {
-            match ipc::delete_company(c.id).await {
-                Ok(_) => {
-                    set_info.set(Some(format!("已删除账套「{}」", c.name)));
-                    refresh();
+            if action == "switch" {
+                match Session::switch_company(id).await {
+                    Ok(_) => set_info.set(Some(format!("已切换到账套「{name}」"))),
+                    Err(e) => set_error.set(Some(e)),
                 }
-                Err(e) => set_error.set(Some(e)),
+            } else {
+                match ipc::delete_company(id).await {
+                    Ok(_) => {
+                        set_info.set(Some(format!("已删除账套「{name}」")));
+                        refresh();
+                    }
+                    Err(e) => set_error.set(Some(e)),
+                }
             }
         });
     };
@@ -142,7 +166,7 @@ pub fn CompanyManagement() -> impl IntoView {
                                                                          class="text-xs text-brand"
                                                                          on:click={
                                                                              let c = c.clone();
-                                                                             move |_| on_switch(c.id.clone())
+                                                                             move |_| on_switch(c.clone())
                                                                          }
                                                                      >"切换"</button>
                                                                      <button
@@ -244,6 +268,27 @@ pub fn CompanyManagement() -> impl IntoView {
             set_open=set_edit_open
             on_saved=Callback::new(move |_| refresh())
         />
+        <ConfirmModal
+            open=confirm_open
+            title="账套操作确认"
+            message=Signal::derive(move || {
+                if pending_action.get() == "switch" {
+                    format!(
+                        "将切换到账套「{}」。切换后当前未保存内容会丢失，所有业务数据按账套隔离。请确认。",
+                        pending_name.get()
+                    )
+                } else {
+                    format!(
+                        "将删除账套「{}」及其数据库文件，删除后不可恢复。请确认并填写原因。",
+                        pending_name.get()
+                    )
+                }
+            })
+            require_reason=true
+            confirm_label="确认"
+            on_cancel=Callback::new(move |_| set_confirm_open.set(false))
+            on_confirm=Callback::new(do_confirm)
+        />
     }
 }
 
@@ -254,12 +299,17 @@ fn RestoreButton(backup: BackupEntry, on_restore_ok: Callback<()>) -> impl IntoV
     let (target, set_target) = signal(String::new());
     let (err, set_err) = signal(Option::<String>::None);
     let (busy, set_busy) = signal(false);
+    let (reason, set_reason) = signal(String::new());
     let backup_path = backup.path.clone();
 
     let on_submit = Callback::new(move |_| {
         let cid = target.get();
         if cid.is_empty() {
             set_err.set(Some("请输入目标账套 ID".to_string()));
+            return;
+        }
+        if reason.get().trim().is_empty() {
+            set_err.set(Some("请填写恢复原因".to_string()));
             return;
         }
         set_busy.set(true);
@@ -279,14 +329,20 @@ fn RestoreButton(backup: BackupEntry, on_restore_ok: Callback<()>) -> impl IntoV
 
     let close = move |_| set_open.set(false);
     view! {
-        <button class="text-xs text-warning inline-flex items-center" on:click=move |_| set_open.set(true)>
+        <button
+            class="text-xs text-warning inline-flex items-center"
+            type="button"
+            title="恢复备份"
+            aria-label="恢复备份"
+            on:click=move |_| set_open.set(true)
+        >
             <RotateCcw size=12 />
             "恢复"
         </button>
         <Modal open=open title="恢复账套" size=Some("sm") on_close=Callback::new(close)>
             <div class="modal-form">
                 <p class="empty-state-desc">
-                    "此操作将用备份覆盖目标账套数据库,且不可撤销。请确认。"
+                    "此操作将用备份覆盖目标账套的全部数据（含凭证、科目等业务数据），且不可撤销。建议先做一次备份再执行恢复。"
                 </p>
                 <div class="form-field">
                     <label class="form-label">"目标账套 ID"</label>
@@ -301,6 +357,16 @@ fn RestoreButton(backup: BackupEntry, on_restore_ok: Callback<()>) -> impl IntoV
                             "当前账套: " {move || company_id.get().unwrap_or_default()}
                         </span>
                     </Show>
+                </div>
+                <div class="form-field">
+                    <label class="form-label required">"恢复原因"</label>
+                    <textarea
+                        class="form-textarea"
+                        rows="2"
+                        placeholder="请填写恢复原因（将写入审计日志）"
+                        prop:value=reason
+                        on:input=move |ev| set_reason.set(event_target_value(&ev))
+                    ></textarea>
                 </div>
                 <Show when=move || err.get().is_some()>
                     <div class="login-error">{move || err.get().unwrap_or_default()}</div>
